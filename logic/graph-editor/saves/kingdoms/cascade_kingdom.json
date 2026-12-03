@@ -2,10 +2,10 @@
   "app": "smo-randomizer-logic-editor",
   "schemaVersion": 3,
   "kingdom": "Cascade Kingdom",
-  "savedAt": "2026-10-31T02:19:54.782Z",
+  "savedAt": "2026-12-02T21:12:40.945Z",
   "workspace": {
     "schemaVersion": 3,
-    "loadedAt": "2026-10-31T01:56:40.280Z",
+    "loadedAt": "2026-12-02T19:54:03.836Z",
     "csvHeaders": {
       "logicNodes": [
         "node_id",
@@ -1815,6 +1815,24 @@
         "side": "",
         "obj_id": "",
         "display_name": "Nice Shot with the Chain Chomp Free",
+        "x": "",
+        "y": "",
+        "z": "",
+        "scenario_indices": "",
+        "notes": "Human-authored logic place."
+      },
+      {
+        "node_id": "WaterfallWorldHomeStage::place::new_place_33",
+        "kingdom": "Cascade Kingdom",
+        "stage": "WaterfallWorldHomeStage",
+        "stage_display_name": "Cascade Kingdom",
+        "area_scope": "overworld",
+        "node_type": "custom_place",
+        "source": "editor",
+        "entrance_id": "",
+        "side": "",
+        "obj_id": "",
+        "display_name": "Cascade Post Game",
         "x": "",
         "y": "",
         "z": "",
@@ -4162,6 +4180,36 @@
         "source": "editor",
         "notes": "Reverse of edge_user_1330.",
         "option_scenarios": ""
+      },
+      {
+        "edge_id": "edge_user_1591",
+        "kingdom": "Cascade Kingdom",
+        "area_scope": "overworld",
+        "from_node_id": "WaterfallWorldHomeStage::start",
+        "to_node_id": "WaterfallWorldHomeStage::place::new_place_33",
+        "requirement_expr": "free",
+        "requirement_notes": "",
+        "edge_type": "human_route",
+        "difficulty": "casual",
+        "bidirectional": "false",
+        "source": "editor",
+        "notes": "Created in graph editor.",
+        "option_scenarios": "3,4"
+      },
+      {
+        "edge_id": "edge_user_1592",
+        "kingdom": "Cascade Kingdom",
+        "area_scope": "overworld",
+        "from_node_id": "WaterfallWorldHomeStage::place::new_place_33",
+        "to_node_id": "WaterfallWorldHomeStage::start",
+        "requirement_expr": "impossible",
+        "requirement_notes": "",
+        "edge_type": "human_route",
+        "difficulty": "casual",
+        "bidirectional": "false",
+        "source": "editor",
+        "notes": "Reverse of edge_user_1591.",
+        "option_scenarios": "3,4"
       }
     ],
     "moonAccess": [
@@ -4877,7 +4925,7 @@
         "shine_info_progress_bit_flag": "1",
         "shine_info_is_grand": "true",
         "shine_info_is_moon_rock": "false",
-        "shine_info_available_scenarios": "1",
+        "shine_info_available_scenarios": "1;3;4",
         "shine_info_object_name": "ブリーダ",
         "shine_info_scenario_name": "滝の上の グランドムーン",
         "notes": "Use placement_stage_map_indices for StageMap availability and requirement_expr for local ability/capture needs. placement_scenario_no_values is the raw object ScenarioNo field.",
@@ -8360,6 +8408,10 @@
         "x": 557.2647434401254,
         "y": 409.34992164854066
       },
+      "WanwanClashExStage::place::new_place": {
+        "x": 679.5007677794466,
+        "y": 448.070684610196
+      },
       "moon:WaterfallWorldHomeStage:1717:204": {
         "x": 145.3442713179948,
         "y": 511.3780189741343
@@ -8520,9 +8572,9 @@
         "x": 1920.1685266631875,
         "y": 744.9093394072935
       },
-      "WanwanClashExStage::place::new_place": {
-        "x": 679.5007677794466,
-        "y": 448.070684610196
+      "WaterfallWorldHomeStage::place::new_place_33": {
+        "x": 2357.755126953125,
+        "y": 2203.99993460519
       }
     }
   }

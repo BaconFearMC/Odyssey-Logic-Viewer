@@ -914,7 +914,7 @@
         "shine_info_progress_bit_flag": "1",
         "shine_info_is_grand": "true",
         "shine_info_is_moon_rock": "false",
-        "shine_info_available_scenarios": "1",
+        "shine_info_available_scenarios": "1;2;3;4",
         "shine_info_object_name": "襲撃ボス",
         "shine_info_scenario_name": "決闘！ イカヅチの王",
         "notes": "Use placement_stage_map_indices for StageMap availability and requirement_expr for local ability/capture needs. placement_scenario_no_values is the raw object ScenarioNo field.",

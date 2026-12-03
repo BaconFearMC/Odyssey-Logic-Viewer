@@ -4235,7 +4235,7 @@
         "shine_info_progress_bit_flag": "1",
         "shine_info_is_grand": "true",
         "shine_info_is_moon_rock": "false",
-        "shine_info_available_scenarios": "1",
+        "shine_info_available_scenarios": "1;2;3;4",
         "shine_info_object_name": "巨大徘徊ボス",
         "shine_info_scenario_name": "誓いの水を とりもどせ！",
         "notes": "Use placement_stage_map_indices for StageMap availability and requirement_expr for local ability/capture needs. placement_scenario_no_values is the raw object ScenarioNo field.",

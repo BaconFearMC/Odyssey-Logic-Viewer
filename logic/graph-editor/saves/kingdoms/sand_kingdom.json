@@ -2,10 +2,10 @@
   "app": "smo-randomizer-logic-editor",
   "schemaVersion": 3,
   "kingdom": "Sand Kingdom",
-  "savedAt": "2026-11-19T00:42:45.033Z",
+  "savedAt": "2026-11-20T17:36:47.511Z",
   "workspace": {
     "schemaVersion": 3,
-    "loadedAt": "2026-11-18T17:28:01.536Z",
+    "loadedAt": "2026-11-20T17:16:41.926Z",
     "csvHeaders": {
       "logicNodes": [
         "node_id",
@@ -4342,24 +4342,6 @@
         "notes": "Human-authored logic place."
       },
       {
-        "node_id": "SandWorldHomeStage::place::new_place_29",
-        "kingdom": "Sand Kingdom",
-        "stage": "SandWorldHomeStage",
-        "stage_display_name": "Sand Kingdom",
-        "area_scope": "overworld",
-        "node_type": "custom_place",
-        "source": "editor",
-        "entrance_id": "",
-        "side": "",
-        "obj_id": "",
-        "display_name": "Placeholder",
-        "x": "",
-        "y": "",
-        "z": "",
-        "scenario_indices": "",
-        "notes": "Human-authored logic place."
-      },
-      {
         "node_id": "SandWorldHomeStage::place::new_place_30",
         "kingdom": "Sand Kingdom",
         "stage": "SandWorldHomeStage",
@@ -7851,21 +7833,6 @@
         "option_scenarios": "1,2,3,4,5"
       },
       {
-        "edge_id": "edge_user_1338",
-        "kingdom": "Sand Kingdom",
-        "area_scope": "overworld",
-        "from_node_id": "SandWorldHomeStage::start",
-        "to_node_id": "SandWorldHomeStage::place::new_place_29",
-        "requirement_expr": "SingleJump | CapReturnJump | Backflip | (AnyThrow & Dive) | GroundPoundJump | LongJump | SideFlip | Spin | (NeutralThrow & Vault) | (DownThrow & Vault) | (WallJump & Dive)",
-        "requirement_notes": "",
-        "edge_type": "human_route",
-        "difficulty": "casual;casual;casual;advanced;advanced;casual;casual;casual;casual;casual;advanced",
-        "bidirectional": "true",
-        "source": "editor",
-        "notes": "Created in graph editor.",
-        "option_scenarios": ""
-      },
-      {
         "edge_id": "edge_user_1340",
         "kingdom": "Sand Kingdom",
         "area_scope": "overworld",
@@ -11141,7 +11108,7 @@
         "shine_info_progress_bit_flag": "1",
         "shine_info_is_grand": "true",
         "shine_info_is_moon_rock": "false",
-        "shine_info_available_scenarios": "1",
+        "shine_info_available_scenarios": "1;4;5",
         "shine_info_object_name": "ボムゲートキーパー",
         "shine_info_scenario_name": "さかさピラミッドの対決",
         "notes": "Use placement_stage_map_indices for StageMap availability and requirement_expr for local ability/capture needs. placement_scenario_no_values is the raw object ScenarioNo field.",
@@ -11466,9 +11433,9 @@
         "placement_quest_no_values": "",
         "placement_shine_optional_ids": "None",
         "placement_change_stage_ids": "",
-        "placement_x": "-207.410",
-        "placement_y": "41704.906",
-        "placement_z": "-1650.068",
+        "placement_x": "-207.431",
+        "placement_y": "64504.906",
+        "placement_z": "-1650.108",
         "placement_source_archives": "SandWorldKillerTowerZoneMap.szs;ShineInfo.szs",
         "placement_source_files": "SandWorldKillerTowerZoneMap.byml;ShineList_SandWorldHomeStage.byml;ShinePosList.byml",
         "placement_count": "8",
@@ -14394,9 +14361,9 @@
         "placement_quest_no_values": "",
         "placement_shine_optional_ids": "",
         "placement_change_stage_ids": "",
-        "placement_x": "-9422.877",
-        "placement_y": "43000.000",
-        "placement_z": "-15744.225",
+        "placement_x": "-9422.893",
+        "placement_y": "65800.000",
+        "placement_z": "-15744.182",
         "placement_source_archives": "ShineInfo.szs",
         "placement_source_files": "ShineList_SandWorldHomeStage.byml;ShinePosList.byml",
         "placement_count": "1",
@@ -17616,6 +17583,18 @@
         "x": 1390,
         "y": 1100
       },
+      "SandWorldCostumeStage::stage_change::abc::raw": {
+        "x": 120,
+        "y": 1100
+      },
+      "SandWorldCostumeStage::entrance::abc::sub_far": {
+        "x": 350,
+        "y": 1100
+      },
+      "SandWorldCostumeStage::entrance::abc::sub_near": {
+        "x": 120,
+        "y": 1220
+      },
       "SandWorldHomeStage::checkpoint::obj1511": {
         "x": 963.3782035763523,
         "y": 1351.7667565153329
@@ -17656,6 +17635,10 @@
         "x": 4919.120561679841,
         "y": 455.3194103176883
       },
+      "SandWorldHomeStage::entrance::EX_2DHosui_Exit::home_out": {
+        "x": 4925.414494599486,
+        "y": 355.6460349125499
+      },
       "SandWorldHomeStage::entrance::aaa::home_in": {
         "x": 5027.114867555537,
         "y": 1587.925271445688
@@ -17688,9 +17671,17 @@
         "x": 3158.579959575669,
         "y": 2046.144206586021
       },
+      "SandWorldHomeStage::entrance::birureturn::home_out": {
+        "x": 3290.7453206880477,
+        "y": 2124.495391483017
+      },
       "SandWorldHomeStage::entrance::doukutu1::home_in": {
         "x": 477.69971655856443,
         "y": 372.0300294494686
+      },
+      "SandWorldHomeStage::entrance::doukutu2::home_out": {
+        "x": 320.9101373572441,
+        "y": 231.70650969695848
       },
       "SandWorldHomeStage::entrance::hide::home_in": {
         "x": 3180.34623044702,
@@ -17699,6 +17690,10 @@
       "SandWorldHomeStage::entrance::meganelift01::home_in": {
         "x": 2530.772759610206,
         "y": 2980.2180146808264
+      },
+      "SandWorldHomeStage::entrance::meganelift02::home_out": {
+        "x": 2535.8951194865695,
+        "y": 3074.7554383656507
       },
       "SandWorldHomeStage::entrance::rocket::home_in": {
         "x": 2538.9073886390497,
@@ -17872,6 +17867,34 @@
         "x": 2780.9605230905813,
         "y": 1396.6026748171892
       },
+      "SandWorldMeganeExStage::stage_change::anki2::raw": {
+        "x": 910.3682719546741,
+        "y": 994.0540540540541
+      },
+      "SandWorldMeganeExStage::stage_change::megane::raw": {
+        "x": 1530.7648725212464,
+        "y": 1100
+      },
+      "SandWorldMeganeExStage::stage_change::wall::raw": {
+        "x": 1850,
+        "y": 1100
+      },
+      "SandWorldMeganeExStage::entrance::anki2::sub_far": {
+        "x": 1140.3682719546741,
+        "y": 994.0540540540541
+      },
+      "SandWorldMeganeExStage::entrance::anki2::sub_near": {
+        "x": 680.3682719546741,
+        "y": 994.0540540540541
+      },
+      "SandWorldMeganeExStage::entrance::wall::sub_far": {
+        "x": 104.8942194721983,
+        "y": 533.5405967777208
+      },
+      "SandWorldMeganeExStage::entrance::wall::sub_near": {
+        "x": 729.5840134897916,
+        "y": 562.7632045575681
+      },
       "SandWorldPressExStage::stage_change::arijigoku1::raw": {
         "x": 270.0537349523473,
         "y": 1100
@@ -17927,6 +17950,18 @@
       "SandWorldRotateExStage::entrance::birureturn::sub_far": {
         "x": 208.73076224703874,
         "y": 844.4896206062232
+      },
+      "SandWorldSecretStage::stage_change::hide::raw": {
+        "x": 980,
+        "y": 120
+      },
+      "SandWorldSecretStage::entrance::hide::sub_far": {
+        "x": 210,
+        "y": 560
+      },
+      "SandWorldSecretStage::entrance::hide::sub_near": {
+        "x": 210,
+        "y": 160
       },
       "SandWorldShopStage::stage_change::bar1::raw": {
         "x": 153.78700067469762,
@@ -18015,6 +18050,18 @@
       "SandWorldUnderground001Stage::stage_change::start::raw": {
         "x": 1850,
         "y": 605.540950455005
+      },
+      "SandWorldVibrationStage::stage_change::shindo::raw": {
+        "x": 120,
+        "y": 1100
+      },
+      "SandWorldVibrationStage::entrance::shindo::sub_far": {
+        "x": 350,
+        "y": 1100
+      },
+      "SandWorldVibrationStage::entrance::shindo::sub_near": {
+        "x": 499.9418442780051,
+        "y": 877.3531068864215
       },
       "WaterTubeExStage::stage_change::EX_2DHosui::raw": {
         "x": 980,
@@ -18304,10 +18351,6 @@
         "x": 3964.957691175339,
         "y": 143.39564273842336
       },
-      "SandWorldHomeStage::place::new_place_29": {
-        "x": 3438.828018740753,
-        "y": 2875.509434073875
-      },
       "SandWorldHomeStage::place::new_place_30": {
         "x": 3600.3964671662247,
         "y": 1458.9090669844948
@@ -18395,6 +18438,62 @@
       "SandWorldKillerExStage::place::new_place_4": {
         "x": 779.4226567066735,
         "y": 132.57765772673645
+      },
+      "SandWorldHomeStage::stage_change::pyramid02::raw": {
+        "x": 492.11405462184877,
+        "y": 487.49651819757366
+      },
+      "SandWorldHomeStage::stage_change::pyramid03::raw": {
+        "x": 723.9847899159663,
+        "y": 364.8284575389948
+      },
+      "SandWorldHomeStage::entrance::pyramid02::home_in": {
+        "x": 4135.16083960333,
+        "y": 425.54025122474917
+      },
+      "SandWorldHomeStage::entrance::pyramid03::home_in": {
+        "x": 4429.357077967931,
+        "y": 464.04773012657745
+      },
+      "SandWorldPyramid000Stage::entrance::pyramid02::sub_near": {
+        "x": 1390,
+        "y": 120
+      },
+      "SandWorldPyramid001Stage::entrance::pyramid03::sub_far": {
+        "x": 120,
+        "y": 240
+      },
+      "SandWorldUnderground001Stage::place::new_place_2": {
+        "x": 263.2503550970097,
+        "y": 434.0236816232705
+      },
+      "WaterTubeExStage::place::new_place": {
+        "x": 570.1332474490472,
+        "y": 393.087096318834
+      },
+      "SandWorldPyramid001Stage::place::new_place_3": {
+        "x": 775.6031323478096,
+        "y": 225.9842858240314
+      },
+      "SandWorldSphinxExStage::place::new_place_2": {
+        "x": 1230.7017280461182,
+        "y": 541.2199546349542
+      },
+      "SandWorldSlotStage::place::new_place_2": {
+        "x": 238.7922120287301,
+        "y": 1000.4820496560842
+      },
+      "SandWorldUnderground000Stage::place::new_place_6": {
+        "x": 763.7999146182507,
+        "y": 425.0184769012418
+      },
+      "SandWorldUnderground000Stage::place::new_place_7": {
+        "x": 1058.2013129343165,
+        "y": 415.9422711401634
+      },
+      "SandWorldUnderground000Stage::place::new_place_8": {
+        "x": 826.8641327648628,
+        "y": 259.00347900390625
       },
       "moon:WaterTubeExStage:3240:35": {
         "x": 965.712164602943,
@@ -18616,6 +18715,14 @@
         "x": 676.0697286485051,
         "y": 158.20896433360542
       },
+      "moon:SandWorldMeganeExStage:253:561": {
+        "x": 735.9352756090943,
+        "y": 300.91149037848004
+      },
+      "moon:SandWorldMeganeExStage:119:562": {
+        "x": 77.00896025872746,
+        "y": 298.94265071194167
+      },
       "moon:SandWorldPyramid001Stage:265:563": {
         "x": 738.5599558171613,
         "y": 59.64190526026478
@@ -18628,9 +18735,17 @@
         "x": 766.7150983537127,
         "y": 1010.6161567811071
       },
+      "moon:SandWorldSecretStage:92:566": {
+        "x": 898.7825034019859,
+        "y": 114.10881686608629
+      },
       "moon:SandWorldPressExStage:87:567": {
         "x": 837.822309116886,
         "y": 112.59557995958039
+      },
+      "moon:SandWorldCostumeStage:19:569": {
+        "x": 133.88582871773997,
+        "y": 951.9828467981633
       },
       "moon:SandWorldRotateExStage:20:570": {
         "x": 182.95369886433352,
@@ -18732,161 +18847,9 @@
         "x": 2312.0992124992636,
         "y": 2808.5765019693845
       },
-      "SandWorldHomeStage::entrance::EX_2DHosui_Exit::home_out": {
-        "x": 4925.414494599486,
-        "y": 355.6460349125499
-      },
-      "SandWorldHomeStage::entrance::birureturn::home_out": {
-        "x": 3290.7453206880477,
-        "y": 2124.495391483017
-      },
-      "SandWorldHomeStage::entrance::doukutu2::home_out": {
-        "x": 320.9101373572441,
-        "y": 231.70650969695848
-      },
-      "SandWorldHomeStage::entrance::meganelift02::home_out": {
-        "x": 2535.8951194865695,
-        "y": 3074.7554383656507
-      },
-      "SandWorldHomeStage::stage_change::pyramid02::raw": {
-        "x": 492.11405462184877,
-        "y": 487.49651819757366
-      },
-      "SandWorldHomeStage::stage_change::pyramid03::raw": {
-        "x": 723.9847899159663,
-        "y": 364.8284575389948
-      },
-      "SandWorldHomeStage::entrance::pyramid02::home_in": {
-        "x": 4135.16083960333,
-        "y": 425.54025122474917
-      },
-      "SandWorldHomeStage::entrance::pyramid03::home_in": {
-        "x": 4429.357077967931,
-        "y": 464.04773012657745
-      },
-      "SandWorldCostumeStage::stage_change::abc::raw": {
-        "x": 120,
-        "y": 1100
-      },
-      "SandWorldCostumeStage::entrance::abc::sub_far": {
-        "x": 350,
-        "y": 1100
-      },
-      "SandWorldCostumeStage::entrance::abc::sub_near": {
-        "x": 120,
-        "y": 1220
-      },
-      "moon:SandWorldCostumeStage:19:569": {
-        "x": 133.88582871773997,
-        "y": 951.9828467981633
-      },
-      "SandWorldUnderground001Stage::place::new_place_2": {
-        "x": 263.2503550970097,
-        "y": 434.0236816232705
-      },
-      "WaterTubeExStage::place::new_place": {
-        "x": 570.1332474490472,
-        "y": 393.087096318834
-      },
-      "SandWorldPyramid000Stage::entrance::pyramid02::sub_near": {
-        "x": 1390,
-        "y": 120
-      },
-      "SandWorldPyramid001Stage::entrance::pyramid03::sub_far": {
-        "x": 120,
-        "y": 240
-      },
-      "SandWorldPyramid001Stage::place::new_place_3": {
-        "x": 775.6031323478096,
-        "y": 225.9842858240314
-      },
-      "SandWorldSphinxExStage::place::new_place_2": {
-        "x": 1230.7017280461182,
-        "y": 541.2199546349542
-      },
-      "SandWorldVibrationStage::stage_change::shindo::raw": {
-        "x": 120,
-        "y": 1100
-      },
-      "SandWorldVibrationStage::entrance::shindo::sub_far": {
-        "x": 350,
-        "y": 1100
-      },
-      "SandWorldVibrationStage::entrance::shindo::sub_near": {
-        "x": 499.9418442780051,
-        "y": 877.3531068864215
-      },
       "moon:SandWorldVibrationStage:15:1136": {
         "x": 884.5909694842492,
         "y": 600.1719593996493
-      },
-      "SandWorldSecretStage::stage_change::hide::raw": {
-        "x": 980,
-        "y": 120
-      },
-      "SandWorldSecretStage::entrance::hide::sub_far": {
-        "x": 210,
-        "y": 560
-      },
-      "SandWorldSecretStage::entrance::hide::sub_near": {
-        "x": 210,
-        "y": 160
-      },
-      "moon:SandWorldSecretStage:92:566": {
-        "x": 898.7825034019859,
-        "y": 114.10881686608629
-      },
-      "SandWorldMeganeExStage::stage_change::anki2::raw": {
-        "x": 910.3682719546741,
-        "y": 994.0540540540541
-      },
-      "SandWorldMeganeExStage::stage_change::megane::raw": {
-        "x": 1530.7648725212464,
-        "y": 1100
-      },
-      "SandWorldMeganeExStage::stage_change::wall::raw": {
-        "x": 1850,
-        "y": 1100
-      },
-      "SandWorldMeganeExStage::entrance::anki2::sub_far": {
-        "x": 1140.3682719546741,
-        "y": 994.0540540540541
-      },
-      "SandWorldMeganeExStage::entrance::anki2::sub_near": {
-        "x": 680.3682719546741,
-        "y": 994.0540540540541
-      },
-      "SandWorldMeganeExStage::entrance::wall::sub_far": {
-        "x": 104.8942194721983,
-        "y": 533.5405967777208
-      },
-      "SandWorldMeganeExStage::entrance::wall::sub_near": {
-        "x": 729.5840134897916,
-        "y": 562.7632045575681
-      },
-      "moon:SandWorldMeganeExStage:253:561": {
-        "x": 735.9352756090943,
-        "y": 300.91149037848004
-      },
-      "moon:SandWorldMeganeExStage:119:562": {
-        "x": 77.00896025872746,
-        "y": 298.94265071194167
-      },
-      "SandWorldSlotStage::place::new_place_2": {
-        "x": 238.7922120287301,
-        "y": 1000.4820496560842
-      },
-      "SandWorldUnderground000Stage::place::new_place_6": {
-        "x": 763.7999146182507,
-        "y": 425.0184769012418
-      },
-      "SandWorldUnderground000Stage::place::new_place_7": {
-        "x": 1058.2013129343165,
-        "y": 415.9422711401634
-      },
-      "SandWorldUnderground000Stage::place::new_place_8": {
-        "x": 826.8641327648628,
-        "y": 259.00347900390625
       }
     }
   }
