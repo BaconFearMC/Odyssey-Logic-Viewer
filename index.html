@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka+One&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="font-setting.css">
-<link rel="icon" href="icon/AbilityHealthUp.png">
+<link rel="icon" href="icon/AbilityDeath.png">
 <style>
   :root{
     /* Dark mode is now the only mode — palette lifted from the SMO
@@ -3821,7 +3821,7 @@ function videoMethodOptionsFor(moon, tierKey, group){
   if(!group || !group.methodSlots || !group.ghMethods || group.ghMethods.length < 2) return null; // one method = no variations
   const extras = group.slice(1).filter(t => !isGhToken(t));
   // Methods that were only implied (e.g. a Cap Return Jump branch that is not in the node's logic) are not listed.
-  return group.ghMethods.map((m0, si) => { const m = m0.concat((group.ghMethodExtras && group.ghMethodExtras[si]) || []); return ({ title: videoTitleFor(moon, tierKey, Object.assign(extras.concat(m), { origin: (group.methodOrigins && group.methodOrigins[si]) || group.origin || group.titleOrigin || null })), slot: group.methodSlots[si], tier: (group.methodTiers && group.methodTiers[si]) || null, tokens: m, implied: !!(group.methodImplied && group.methodImplied[si]) }); }).filter(o => !o.implied);
+  return group.ghMethods.map((m0, si) => { const m = m0.concat((group.ghMethodExtras && group.ghMethodExtras[si]) || []); const _dr = (group.ghMethodDrop && group.ghMethodDrop[si]) || null; const _ex = _dr ? extras.filter(t => _dr.indexOf(t) === -1) : extras; return ({ title: videoTitleFor(moon, tierKey, Object.assign(_ex.concat(m), { origin: (group.methodOrigins && group.methodOrigins[si]) || group.origin || group.titleOrigin || null })), slot: group.methodSlots[si], tier: (group.methodTiers && group.methodTiers[si]) || null, tokens: m, implied: !!(group.methodImplied && group.methodImplied[si]) }); }).filter(o => !o.implied);
 }
 function addYtBadge(nodeEl){
   if(nodeEl.querySelector(":scope > .has-video-badge")) return;
@@ -4480,9 +4480,9 @@ function tidyMergedChips(tierLanes){
         const j = groups.findIndex((b, k) => k !== i && !used.has(k) && b[0] === "AnyVault" && b.methodSlots && b.methodSlots.length === 2 && exKey(b) === exKey(a));
         if(j < 0) return;
         const b = groups[j];
-        let aSlots = a.methodSlots.slice(), aM = a.ghMethods.map(m => m.slice()), aImp = a.methodImplied ? a.methodImplied.slice() : aSlots.map(() => false);
+        let aSlots = a.methodSlots.slice(), aM = a.ghMethods.map(m => m.slice()), aImp = a.methodImplied ? a.methodImplied.slice() : aSlots.map(() => false), aDrop = a.ghMethodDrop ? a.ghMethodDrop.slice() : aSlots.map(() => null);
         if(aSlots.length === 5){ // Jump + capture: Cap Return Jump is implied by the capture
-          aSlots.splice(1, 0, aSlots[0]); aM.splice(1, 0, ["CapReturnJump"]); aImp.splice(1, 0, true);
+          aSlots.splice(1, 0, aSlots[0]); aM.splice(1, 0, ["CapReturnJump"]); aImp.splice(1, 0, true); aDrop.splice(1, 0, null);
         }
         if(aSlots.length !== 6) return;
         used.add(i); used.add(j);
@@ -4494,7 +4494,8 @@ function tidyMergedChips(tierLanes){
           methodOrigins: sameWhere ? null : new Array(nA).fill(a.origin || null).concat(new Array(nB).fill(b.origin || null)),
           slot: slots.length ? slots[0] : a.slot, mergedSlots: slots, ghStar: null,
           methodSlots: aSlots.concat(b.methodSlots), ghMethods: aM.concat(b.ghMethods.map(m => m.slice())),
-          methodImplied: aImp.concat(b.methodImplied ? b.methodImplied.slice() : [false, false])
+          methodImplied: aImp.concat(b.methodImplied ? b.methodImplied.slice() : [false, false]),
+          ghMethodDrop: aDrop.concat(b.ghMethodDrop ? b.ghMethodDrop.slice() : b.methodSlots.map(() => null))
         });
       });
       if(used.size){
@@ -4646,6 +4647,18 @@ function mergeGroundedTier(tierLanes, tier, moon){
         const key = extras.slice().sort().join("+") + "|" + (g.scenarios ? g.scenarios.slice().sort().join(",") : "") + "|" + keyOrigin(g);
         const c = clusters[key] || (clusters[key] = { extras, byMethod: {} });
         (c.byMethod[si] = c.byMethod[si] || []).push(pos);
+        // Cap Return Jump in itself needs a Cap Throw, so "Cap Return Jump + X" is the same route as "Cap Return Jump + Any Throw + X".
+        // Also file it under that key so it can join the jump methods that list Any Throw (-> "Any Grounded Jump + Any Throw + X").
+        if(m.length === 1 && m[0] === "CapReturnJump" && hit === m && !tier.exclude){
+          const isThr = t => t === ANY_THROW_TOKEN || ANY_THROW_MEMBERS.indexOf(t) !== -1;
+          if(!g.some((t, k) => isThr(keys[k]))){
+            const extras2 = [ANY_THROW_TOKEN].concat(extras);
+            const key2 = extras2.slice().sort().join("+") + "|" + (g.scenarios ? g.scenarios.slice().sort().join(",") : "") + "|" + keyOrigin(g);
+            const c2 = clusters[key2] || (clusters[key2] = { extras: extras2, byMethod: {} });
+            (c2.byMethod[si] = c2.byMethod[si] || []).push(pos);
+            (c2.impliedPos = c2.impliedPos || new Set()).add(pos);
+          }
+        }
       });
     });
     const used = new Set(), merges = [];
@@ -4671,7 +4684,8 @@ function mergeGroundedTier(tierLanes, tier, moon){
       const _picks = GH_METHODS.map((m, si) => picked[si][0]);
       // Alternate tokens (a single throw standing in for "Any Throw") keep their real token in the video variations.
       const _ghM = GH_METHODS.map((m, si) => { const ks = lane.groups[_picks[si]].map(ghTokenKey); if(m.every(t => ks.indexOf(t) !== -1)) return m; const a = tier.methodAlts && tier.methodAlts[si] && tier.methodAlts[si].find(t => ks.indexOf(t) !== -1); return a ? [a] : m; });
-      merges.push({ all, extras: c.extras, first: lane.groups[all[0]], picks: _picks, ghM: _ghM });
+      const _drop = GH_METHODS.map((m, si) => (c.impliedPos && c.impliedPos.has(_picks[si])) ? [ANY_THROW_TOKEN] : null);
+      merges.push({ all, extras: c.extras, first: lane.groups[all[0]], picks: _picks, ghM: _ghM, drop: _drop.some(Boolean) ? _drop : null });
       if(tier.fromTokens){
         const mg0 = merges[merges.length - 1];
         const og = GH_METHODS.map((m, si) => isFromMethod(m) ? null : (lane.groups[_picks[si]].origin || null)).filter((o, si) => !isFromMethod(GH_METHODS[si]));
@@ -4726,7 +4740,7 @@ function mergeGroundedTier(tierLanes, tier, moon){
     const at = {}, drop = new Set();
     merges.forEach(mg => {
       const slots = mg.all.filter(i => !lane.groups[i].implied).map(i => slotOf(lane.groups[i], i)).sort((a, b) => a - b);
-      const merged = Object.assign([tier.token].concat(mg.extras), { scenarios: mg.first.scenarios || null, origin: ("origin" in mg ? mg.origin : (mg.first.origin || null)), ghFrom: mg.fromNote || null, methodOrigins: mg.methodOrigins || null, slot: slots[0], mergedSlots: slots, ghStar: mg.star || null, methodSlots: mg.picks ? mg.picks.map(i => slotOf(lane.groups[i], i)) : null, ghMethods: mg.ghM || tier.methods, methodImplied: mg.picks ? mg.picks.map(i => !!lane.groups[i].implied) : null });
+      const merged = Object.assign([tier.token].concat(mg.extras), { scenarios: mg.first.scenarios || null, origin: ("origin" in mg ? mg.origin : (mg.first.origin || null)), ghFrom: mg.fromNote || null, methodOrigins: mg.methodOrigins || null, slot: slots[0], mergedSlots: slots, ghStar: mg.star || null, methodSlots: mg.picks ? mg.picks.map(i => slotOf(lane.groups[i], i)) : null, ghMethods: mg.ghM || tier.methods, ghMethodDrop: mg.drop || null, methodImplied: mg.picks ? mg.picks.map(i => !!lane.groups[i].implied) : null });
       at[Math.min(...mg.all)] = merged;
       mg.all.forEach(i => drop.add(i));
     });
