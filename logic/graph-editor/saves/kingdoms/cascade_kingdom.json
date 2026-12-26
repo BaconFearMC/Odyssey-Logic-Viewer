@@ -2,10 +2,10 @@
   "app": "smo-randomizer-logic-editor",
   "schemaVersion": 3,
   "kingdom": "Cascade Kingdom",
-  "savedAt": "2026-12-02T21:12:40.945Z",
+  "savedAt": "2026-12-18T22:23:00.509Z",
   "workspace": {
     "schemaVersion": 3,
-    "loadedAt": "2026-12-02T19:54:03.836Z",
+    "loadedAt": "2026-12-18T22:06:26.696Z",
     "csvHeaders": {
       "logicNodes": [
         "node_id",
@@ -1952,14 +1952,14 @@
         "area_scope": "overworld",
         "from_node_id": "WaterfallWorldHomeStage::checkpoint::obj1724",
         "to_node_id": "WaterfallWorldHomeStage::checkpoint::obj601",
-        "requirement_expr": "(WanwanBig & Pipe2D & SingleJump) | (TripleJump & Dive & WallJump & Backflip) | (Backflip & Vault & Dive & WallJump & NeutralThrow) | (SideFlip & Vault & Dive & WallJump & NeutralThrow) | (TripleJump & Vault & Dive & WallJump & NeutralThrow) | (GroundPoundJump & Vault & Dive & WallJump & NeutralThrow) | (Pipe2D & SingleJump)",
+        "requirement_expr": "(WanwanBig & Pipe2D & SingleJump) | (TripleJump & Dive & WallJump & Backflip) | (Backflip & Vault & Dive & WallJump & NeutralThrow) | (SideFlip & Vault & Dive & WallJump & NeutralThrow) | (TripleJump & Vault & Dive & WallJump & NeutralThrow) | (GroundPoundJump & Vault & Dive & WallJump & NeutralThrow) | (Pipe2D & SingleJump) | (NeutralThrow & Vault & Dive)",
         "requirement_notes": "",
         "edge_type": "human_route",
-        "difficulty": "casual;expert;advanced;advanced;advanced;advanced;casual",
-        "bidirectional": "true",
+        "difficulty": "casual;expert;advanced;advanced;advanced;advanced;casual;expert",
+        "bidirectional": "false",
         "source": "editor",
         "notes": "Created in graph editor.",
-        "option_scenarios": "1;1,2,3,4;1,2,3,4;1,2,3,4;1,2,3,4;1,2,3,4;2,3,4"
+        "option_scenarios": "1;1,2,3,4;1,2,3,4;1,2,3,4;1,2,3,4;1,2,3,4;2,3,4;1,2,3,4"
       },
       {
         "edge_id": "edge_user_0170",
@@ -4210,6 +4210,21 @@
         "source": "editor",
         "notes": "Reverse of edge_user_1591.",
         "option_scenarios": "3,4"
+      },
+      {
+        "edge_id": "edge_user_1710",
+        "kingdom": "Cascade Kingdom",
+        "area_scope": "overworld",
+        "from_node_id": "WaterfallWorldHomeStage::checkpoint::obj601",
+        "to_node_id": "WaterfallWorldHomeStage::checkpoint::obj1724",
+        "requirement_expr": "free",
+        "requirement_notes": "",
+        "edge_type": "human_route",
+        "difficulty": "casual",
+        "bidirectional": "false",
+        "source": "editor",
+        "notes": "Reverse of edge_user_0125.",
+        "option_scenarios": "1,2,3,4"
       }
     ],
     "moonAccess": [
@@ -8412,6 +8427,10 @@
         "x": 679.5007677794466,
         "y": 448.070684610196
       },
+      "WaterfallWorldHomeStage::place::new_place_33": {
+        "x": 2357.755126953125,
+        "y": 2203.99993460519
+      },
       "moon:WaterfallWorldHomeStage:1717:204": {
         "x": 145.3442713179948,
         "y": 511.3780189741343
@@ -8571,10 +8590,6 @@
       "moon:WaterfallWorldHomeStage:3523:1167": {
         "x": 1920.1685266631875,
         "y": 744.9093394072935
-      },
-      "WaterfallWorldHomeStage::place::new_place_33": {
-        "x": 2357.755126953125,
-        "y": 2203.99993460519
       }
     }
   }

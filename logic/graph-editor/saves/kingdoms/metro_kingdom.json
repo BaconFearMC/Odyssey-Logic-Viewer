@@ -2,10 +2,10 @@
   "app": "smo-randomizer-logic-editor",
   "schemaVersion": 3,
   "kingdom": "Metro Kingdom",
-  "savedAt": "2026-10-24T05:16:12.687Z",
+  "savedAt": "2026-12-09T03:39:21.694Z",
   "workspace": {
     "schemaVersion": 3,
-    "loadedAt": "2026-10-23T21:17:11.834Z",
+    "loadedAt": "2026-12-09T03:38:35.136Z",
     "csvHeaders": {
       "logicNodes": [
         "node_id",
@@ -6692,7 +6692,7 @@
         "flags": "ShineFlag_None",
         "from_node_id": "CityWorldHomeStage::checkpoint::obj3994",
         "state_requirement_expr": "",
-        "requirement_expr": "Radicon | KingdomAccess_Metro",
+        "requirement_expr": "Radicon",
         "world_peace_token": "WorldPeace_Metro",
         "moon_rock_token": "MoonRockActive_Metro",
         "access_type": "primary",
@@ -6725,7 +6725,7 @@
         "notes": "Use placement_stage_map_indices for StageMap availability and requirement_expr for local ability/capture needs. placement_scenario_no_values is the raw object ScenarioNo field.",
         "__editor_id": "CityWorldHomeStage:3066:53",
         "difficulty": "casual",
-        "option_scenarios": ""
+        "option_scenarios": "1,2,3,4,5,6,7,8"
       },
       {
         "moon_id": "CityWorldHomeStage:3116:54",
@@ -11732,6 +11732,18 @@
         "can_start_with_seed": "false",
         "aliases": "Odyssey Travel; Odyssey; Globe; Kingdom Travel",
         "notes": "Handing in moons and flying the Odyssey (Bonus Abilities, opt-in). Without it Cappy catches on the globe but nothing happens, and only Return to Start leads home. Do not name it in requirements: MoonRando applies it to every kingdom the Odyssey opens (unlockKingdom)."
+      },
+      {
+        "token": "AnyThrow",
+        "token_type": "derived",
+        "display_name": "Any Throw",
+        "category": "CapThrow",
+        "prerequisite": "",
+        "always_unlocked": "true",
+        "requires_any_cap_throw": "true",
+        "can_start_with_seed": "false",
+        "aliases": "Any Cap Throw",
+        "notes": "Held while any one of Neutral, Up, Down or Spin Throw is unlocked."
       }
     ],
     "rooms": [
@@ -13026,6 +13038,10 @@
         "x": 988.7805473513719,
         "y": 559.0243679139672
       },
+      "CityWorldHomeStage::place::new_place_13": {
+        "x": 590,
+        "y": 2100.571411132812
+      },
       "moon:CityWorldHomeStage:3203:37": {
         "x": 35.30245371560966,
         "y": 4889.319289211748
@@ -13350,9 +13366,33 @@
         "x": 465.0498365104827,
         "y": 5230.788011802081
       },
-      "CityWorldHomeStage::place::new_place_13": {
-        "x": 590,
-        "y": 2100.571411132812
+      "CityWorldHomeStage::entrance::bike02return::home_out": {
+        "x": 1359.3456857519245,
+        "y": 384.1636582430806
+      },
+      "CityWorldHomeStage::entrance::bikereturn::home_out": {
+        "x": 1372.1124276742792,
+        "y": 525.6799037304452
+      },
+      "CityWorldHomeStage::entrance::boureturn::home_out": {
+        "x": 1675.5211937278186,
+        "y": 528.0385078219012
+      },
+      "CityWorldHomeStage::entrance::densendokan::home_out": {
+        "x": 1578.174786569864,
+        "y": 311.0469314079422
+      },
+      "CityWorldHomeStage::entrance::gragrareturn::home_out": {
+        "x": 1895.9461372860528,
+        "y": 482.04572803850783
+      },
+      "CityWorldHomeStage::entrance::gunsyudokan::home_out": {
+        "x": 1231.5718770123574,
+        "y": 259.1576413959085
+      },
+      "CityWorldHomeStage::entrance::main_exit::home_out": {
+        "x": 1404.561230060264,
+        "y": 142.76243754512632
       }
     }
   }

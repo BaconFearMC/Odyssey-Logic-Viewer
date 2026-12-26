@@ -188,11 +188,11 @@
   ],
   "edges": [
     {
-      "edge_id": "edge_user_0204",
+      "edge_id": "edge_user_0206",
       "kingdom": "Snow Kingdom",
       "area_scope": "subarea",
       "from_node_id": "SnowWorldLobby000Stage::entrance::RaceTrackExit::sub_far",
-      "to_node_id": "SnowWorldLobby000Stage::entrance::RaceTrackExit::sub_near",
+      "to_node_id": "SnowWorldLobby001Stage::place::new_place",
       "requirement_expr": "free",
       "requirement_notes": "",
       "edge_type": "human_route",

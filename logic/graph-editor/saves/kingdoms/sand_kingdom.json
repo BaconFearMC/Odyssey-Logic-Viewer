@@ -2,10 +2,10 @@
   "app": "smo-randomizer-logic-editor",
   "schemaVersion": 3,
   "kingdom": "Sand Kingdom",
-  "savedAt": "2026-11-20T17:36:47.511Z",
+  "savedAt": "2026-12-09T00:25:11.564Z",
   "workspace": {
     "schemaVersion": 3,
-    "loadedAt": "2026-11-20T17:16:41.926Z",
+    "loadedAt": "2026-12-08T23:49:42.414Z",
     "csvHeaders": {
       "logicNodes": [
         "node_id",
@@ -10921,6 +10921,36 @@
         "source": "editor",
         "notes": "Reverse of edge_user_1523.",
         "option_scenarios": ""
+      },
+      {
+        "edge_id": "edge_user_1611",
+        "kingdom": "Sand Kingdom",
+        "area_scope": "overworld",
+        "from_node_id": "SandWorldHomeStage::checkpoint::obj99",
+        "to_node_id": "SandWorldHomeStage::checkpoint::obj530",
+        "requirement_expr": "(NeutralThrow & Spin & SideFlip & WallJump)",
+        "requirement_notes": "",
+        "edge_type": "human_route",
+        "difficulty": "expert",
+        "bidirectional": "false",
+        "source": "editor",
+        "notes": "Created in graph editor.",
+        "option_scenarios": ""
+      },
+      {
+        "edge_id": "edge_user_1616",
+        "kingdom": "Sand Kingdom",
+        "area_scope": "overworld",
+        "from_node_id": "SandWorldHomeStage::checkpoint::obj530",
+        "to_node_id": "SandWorldHomeStage::checkpoint::obj99",
+        "requirement_expr": "impossible",
+        "requirement_notes": "",
+        "edge_type": "human_route",
+        "difficulty": "expert",
+        "bidirectional": "false",
+        "source": "editor",
+        "notes": "Reverse of edge_user_1611.",
+        "option_scenarios": ""
       }
     ],
     "moonAccess": [
@@ -11433,9 +11463,9 @@
         "placement_quest_no_values": "",
         "placement_shine_optional_ids": "None",
         "placement_change_stage_ids": "",
-        "placement_x": "-207.431",
-        "placement_y": "64504.906",
-        "placement_z": "-1650.108",
+        "placement_x": "-207.451",
+        "placement_y": "87304.906",
+        "placement_z": "-1650.147",
         "placement_source_archives": "SandWorldKillerTowerZoneMap.szs;ShineInfo.szs",
         "placement_source_files": "SandWorldKillerTowerZoneMap.byml;ShineList_SandWorldHomeStage.byml;ShinePosList.byml",
         "placement_count": "8",
@@ -14361,9 +14391,9 @@
         "placement_quest_no_values": "",
         "placement_shine_optional_ids": "",
         "placement_change_stage_ids": "",
-        "placement_x": "-9422.893",
-        "placement_y": "65800.000",
-        "placement_z": "-15744.182",
+        "placement_x": "-9422.908",
+        "placement_y": "88600.000",
+        "placement_z": "-15744.139",
         "placement_source_archives": "ShineInfo.szs",
         "placement_source_files": "ShineList_SandWorldHomeStage.byml;ShinePosList.byml",
         "placement_count": "1",
@@ -17612,8 +17642,8 @@
         "y": 1159.7542911296669
       },
       "SandWorldHomeStage::checkpoint::obj530": {
-        "x": 4862.701185835901,
-        "y": 1201.2605263198495
+        "x": 4841.888346420886,
+        "y": 1228.5775920472695
       },
       "SandWorldHomeStage::checkpoint::obj5575": {
         "x": 1178.5544823398109,
@@ -17628,8 +17658,8 @@
         "y": 1195.561947190097
       },
       "SandWorldHomeStage::checkpoint::obj99": {
-        "x": 2862.682204778956,
-        "y": 1594.6502810853065
+        "x": 2891.950497461883,
+        "y": 1589.447034014994
       },
       "SandWorldHomeStage::entrance::EX_2DHosui::home_in": {
         "x": 4919.120561679841,

@@ -1,0 +1,314 @@
+/* Path finder: the picked endpoints, the highlighted alternative on the canvas,
+   and the results panel floating over the canvas. */
+
+.graph-node.path-start {
+  outline: 3px solid #2f8a50;
+  outline-offset: 2px;
+}
+
+.graph-node.path-end {
+  outline: 3px solid #b0472f;
+  outline-offset: 2px;
+}
+
+.graph-canvas.path-active .edge-path:not(.path-on) {
+  opacity: 0.18;
+}
+
+.graph-canvas.path-active .edge-label:not(.path-on) {
+  opacity: 0.3;
+}
+
+.graph-canvas.path-active .graph-node:not(.path-on) {
+  opacity: 0.4;
+}
+
+.graph-canvas .edge-path.path-on,
+.graph-canvas.capture-mode .edge-path.path-on {
+  stroke: #7a3fc4;
+  stroke-width: 6;
+  opacity: 1;
+}
+
+.graph-canvas .edge-label.path-on {
+  border-color: #7a3fc4;
+  box-shadow: 0 0 0 2px rgba(122, 63, 196, 0.25);
+}
+
+.graph-node.path-on {
+  border-color: #7a3fc4;
+  box-shadow: 0 0 0 3px rgba(122, 63, 196, 0.28), 0 10px 22px rgba(25, 34, 42, 0.12);
+}
+
+.path-banner {
+  background: #3f2a63;
+}
+
+.path-panel {
+  position: absolute;
+  z-index: 8;
+  left: 12px;
+  bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  width: min(420px, calc(100% - 24px));
+  max-height: min(60%, 560px);
+  border: 1px solid #cbd5dd;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.97);
+  color: #1f2b34;
+  font-size: 13px;
+  box-shadow: 0 14px 34px rgba(25, 34, 42, 0.18);
+  cursor: default;
+  user-select: text;
+}
+
+.path-panel-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 10px 7px 12px;
+  border-bottom: 1px solid #e1e7ec;
+  color: #7a3fc4;
+}
+
+.path-panel-title {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: #1f2b34;
+}
+
+.path-panel-title strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.path-panel-head .icon-button {
+  width: 28px;
+  height: 28px;
+}
+
+.path-panel-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 7px 12px;
+  color: #43515d;
+  font-size: 12px;
+}
+
+.path-panel-bar > span {
+  flex: 1 0 100%;
+  font-weight: 600;
+}
+
+.path-panel-bar label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+}
+
+.path-link {
+  border: 0;
+  background: none;
+  color: #116d7a;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.path-panel-note {
+  margin: 0 12px 6px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: #fff6e0;
+  color: #7a5a10;
+  font-size: 12px;
+}
+
+.path-list {
+  margin: 0;
+  padding: 0 8px 8px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.path-alt {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  margin-top: 6px;
+  border: 1px solid #dde4ea;
+  border-radius: 8px;
+  background: #f8fafb;
+}
+
+.path-alt.active {
+  border-color: #7a3fc4;
+  background: #f5effc;
+}
+
+.path-alt-main {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.path-alt-index {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #e3e9ee;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.path-alt.active .path-alt-index {
+  background: #7a3fc4;
+  color: #ffffff;
+}
+
+.path-alt-needs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.path-chip {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.path-chip.equip {
+  background: #dcebf5;
+  color: #1c4a6b;
+}
+
+.path-chip.cond {
+  background: #f1e6c9;
+  color: #6b4d0e;
+}
+
+.path-chip.free {
+  background: #dcefe2;
+  color: #22603a;
+}
+
+.path-alt-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  color: #5d6b77;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.path-diff {
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-weight: 600;
+}
+
+.path-diff.advanced { background: #fbeccd; color: #7a5310; }
+.path-diff.expert { background: #f8d9d2; color: #8a2b1c; }
+.path-diff.glitched { background: #ead9f6; color: #5a2a8a; }
+
+.path-alt-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  border: 0;
+  border-left: 1px solid #dde4ea;
+  background: none;
+  color: #43515d;
+  cursor: pointer;
+}
+
+.path-steps {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 6px 10px 8px 34px;
+  border-top: 1px solid #dde4ea;
+  font-size: 12px;
+}
+
+.path-steps li {
+  display: flex;
+  flex-direction: column;
+  padding: 3px 0;
+}
+
+.path-step-route {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+}
+
+.path-step-option {
+  color: #5d6b77;
+}
+
+/* Dark theme */
+html.dark .path-panel {
+  border-color: #33424e;
+  background: rgba(20, 29, 36, 0.97);
+  color: #dbe4ea;
+}
+html.dark .path-panel-head { border-bottom-color: #2b3843; color: #c4a2f0; }
+html.dark .path-panel-title { color: #dbe4ea; }
+html.dark .path-panel-bar,
+html.dark .path-alt-meta,
+html.dark .path-step-option,
+html.dark .path-alt-toggle { color: #a9b7c2; }
+html.dark .path-link { color: #85e0ed; }
+html.dark .path-panel-note { background: #3a3014; color: #f0d58a; }
+html.dark .path-alt { border-color: #2f3d48; background: #1a252e; }
+html.dark .path-alt.active { border-color: #a678e0; background: #2a2140; }
+html.dark .path-alt-index { background: #2f3d48; }
+html.dark .path-alt.active .path-alt-index { background: #a678e0; color: #14101c; }
+html.dark .path-alt-toggle,
+html.dark .path-steps { border-color: #2f3d48; }
+html.dark .path-chip.equip { background: #1f3a50; color: #b7daf3; }
+html.dark .path-chip.cond { background: #43361a; color: #f0d58a; }
+html.dark .path-chip.free { background: #1d3d29; color: #a6e0b8; }
+html.dark .path-diff.advanced { background: #4a3a14; color: #f3d48c; }
+html.dark .path-diff.expert { background: #4d241c; color: #f3aa9a; }
+html.dark .path-diff.glitched { background: #3a2550; color: #d7b6f5; }
+html.dark .graph-canvas .edge-path.path-on,
+html.dark .graph-canvas.capture-mode .edge-path.path-on { stroke: #b48af0; }
+html.dark .graph-node.path-on { border-color: #b48af0; }
+html.dark .path-banner { background: #d6c2f2; color: #191919; }
+
+.path-scenario {
+  min-height: 24px;
+  padding: 1px 4px;
+  border: 1px solid #c8d2da;
+  border-radius: 5px;
+  background: #ffffff;
+  color: inherit;
+  font: inherit;
+}
+html.dark .path-scenario { border-color: #33424e; background: #1a252e; }
