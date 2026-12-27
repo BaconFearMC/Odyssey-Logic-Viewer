@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" type="image/png" href="icon/AbilityDeath.png">
+<link rel="icon" type="image/png" href="icon/AbilityDownThrow.png">
 <title>Power Moon Logic Graph</title>
 <style>
 /* Fredoka One (SIL Open Font License) */
@@ -914,7 +914,7 @@ function paint(){
   for(let x=(-cam.x*cam.z)%gap;x<innerWidth;x+=gap) for(let y=(-cam.y*cam.z)%gap;y<innerHeight;y+=gap) cx.fillRect(x,y,1.5,1.5);
   if(!M) return;
   const steps=routeSteps(), onRoute=new Set(steps.flatMap(s=>[s.from,s.to])), focus=hover||S.node;
-  for(const b of L.boxes){ const [x,y]=scr([b.x,b.y]); cx.fillStyle=b.main?"rgba(230,194,0,.045)":b.story?"rgba(184,148,0,.17)":"rgba(130,16,28,.34)"; cx.strokeStyle=b.main?"rgba(230,194,0,.45)":b.story?"rgba(196,160,0,.75)":"rgba(176,48,60,.7)"; cx.lineWidth=1.5;
+  for(const b of L.boxes){ const [x,y]=scr([b.x,b.y]); cx.fillStyle=b.mini?"rgba(14,30,92,.85)":b.main?"rgba(230,194,0,.045)":b.story?"rgba(184,148,0,.17)":"rgba(130,16,28,.34)"; cx.strokeStyle=b.mini?"rgba(64,96,190,.85)":b.main?"rgba(230,194,0,.45)":b.story?"rgba(196,160,0,.75)":"rgba(176,48,60,.7)"; cx.lineWidth=1.5;
     cx.fillRect(x,y,b.w*cam.z,b.h*cam.z); cx.strokeRect(x,y,b.w*cam.z,b.h*cam.z);
     cx.fillStyle=b.mini?"#a9c1ff":b.main||b.story?"#e6c200":"#f08a92"; cx.textAlign="left"; cx.font=`${Math.max(10,Math.min(30,34*cam.z))}px "Fredoka One",sans-serif`; cx.fillText(stageName(b.stage),x+10*cam.z+2,y+44*cam.z+4,Math.max(20,b.w*cam.z-6)); /* squeeze long names into their box */
     if(b.sub){ const sy=y+b.sub.y*cam.z; cx.beginPath(); cx.moveTo(x,sy); cx.lineTo(x+b.w*cam.z,sy); cx.stroke(); cx.fillText(stageName(b.sub.stage),x+10*cam.z+2,sy+44*cam.z+4,Math.max(20,b.w*cam.z-6)); } }
