@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" type="image/png" href="icon/AbilityWallet.png">
+<link rel="icon" type="image/png" href="icon/AbilityHealthUp.png">
 <title>Power Moon Logic Graph</title>
 <style>
 /* Fredoka One (SIL Open Font License) */
@@ -221,15 +221,22 @@ body.hide-ui #top,body.hide-ui #left,body.hide-ui #right{display:none}
 /* wide screens: a bigger planner on the left, and the answer fills everything to its right */
 @media (min-width:861px){
   body.focus,body.focus.kit{--w:clamp(440px,40vw,640px)}
+  /* --n is how many columns the answer needs; lists use as many as fit */
+  body.focus.answer{--n:4}
+  body.focus.answer:has(.cols[data-n="1"]){--n:1}
+  body.focus.answer:has(.cols[data-n="2"]){--n:2}
+  body.focus.answer:has(.cols[data-n="3"]){--n:3;--w:clamp(380px,30vw,640px)}
   body.focus #left .scroll{font-size:19px}
   body.focus #left h2{font-size:21px}
   body.focus #left .field label{font-size:17px}
   body.focus #left input[type=text]{padding:14px;font-size:20px}
   body.focus #left .row>button{padding:12px}
   body.focus #left #diff button{font-size:17px}
-  body.focus.answer #left,body.focus.answer #right{top:72px;bottom:60px;height:auto;max-height:none;margin:0}
-  body.focus.answer #left{left:12px}
-  body.focus.answer #right{left:calc(var(--w) + 22px);right:12px;width:auto}
+  body.focus.answer{--rw:min(calc(var(--n)*370px + 30px),calc(100vw - var(--w) - 34px))}
+  body.focus.answer #left,body.focus.answer #right{top:72px;bottom:60px;height:fit-content;max-height:calc(100% - 132px);margin:auto 0}
+  body.focus.answer #left{left:calc(50% - (var(--w) + var(--rw) + 10px)/2)}
+  body.focus.answer #right{left:calc(50% - (var(--w) + var(--rw) + 10px)/2 + var(--w) + 10px);right:auto;width:var(--rw)}
+  body.focus.answer .cols{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:0 8px;align-items:start}
   body.focus.answer #out{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:0 8px;align-content:start;align-items:start}
   body.focus.answer #out>:not(.card){grid-column:1/-1}
 }
@@ -1187,18 +1194,30 @@ function tiered(start,ctx){
   return {alts:kept,truncated};
 }
 const routeOrder=(a,b)=>a.first-b.first||a.d-b.d||(a.miss?a.miss.length-b.miss.length:0)||a.atoms.length-b.atoms.length||a.steps.length-b.steps.length;
+/* one column per logic level. Two neighbouring levels share one when together they are about no longer than the
+   third, so Casual and Expert (never neighbours here) stay apart */
+function columnsOf(levels,count){
+  if(levels.length<3) return levels.map(d=>[d]);
+  const [a,b,c]=levels;
+  const merges=[[count(a)+count(b),count(c),[[a,b],[c]]],[count(b)+count(c),count(a),[[a],[b,c]]]]
+    .filter(([pair,other])=>pair<=other+2).sort((x,y)=>Math.max(x[0],x[1])-Math.max(y[0],y[1]));
+  return merges.length?merges[0][2]:[[a],[b],[c]];
+}
 function renderRoutes(head,keepView){
   S.head=head;
-  const alts=S.result.alts, common=commonOf(alts.map(a=>a.atoms));
+  /* by level, keeping the earliest scenario first inside each */
+  const alts=S.result.alts.sort((a,b)=>a.d-b.d), common=commonOf(alts.map(a=>a.atoms));
   const moon=targetMoon();
-  $("#out").innerHTML=head+besidesLine(common)+alts.map((a,i)=>{
+  const cards=alts.map((a,i)=>{
     const open=i==S.sel&&S.open;
     const shown=[]; let carry=[];
     a.steps.forEach((s,j)=>{ if(hidden(s.to)) carry.push(...s.atoms); else{ shown.push({...s,j,atoms:[...new Set([...carry,...s.atoms])]}); carry=[]; } });
     const steps=open?`<ol>${shown.map(s=>`<li data-step="${s.j}">${esc(s.k=="moon"?"Collect: "+nodeName(S.to):s.k=="exit"?"Leave to "+nodeName(s.to):s.k=="door"?"Enter "+stageName((M.nodes[s.to]||{}).stage):nodeName(s.to))}${s.atoms.length?chips(s.atoms):""}</li>`).join("")}</ol>`:"";
     const scen=a.change?`<span class="scen">Scenario changes on the way</span>`:scenTag(a.sc,kingdomOf(S.to));
     return `${levelHead(alts,i)}<div class="card method ${OLV.DIFF[a.d]} ${i==S.sel?"sel":""}" data-alt="${i}">${methodHead(i+1,`${scen}<small>${open?"&#9662;":"&#9656;"} ${shown.length} steps</small>${moon?videoChip(routeVideos(moon,a.steps),moon):""}`)}<div class="mbody">${rest(a.atoms,common)}${a.miss&&a.miss.length?`<small>Missing</small>${chips(a.miss,"miss")}`:""}${steps}</div></div>`;
-  }).join("");
+  });
+  const cols=columnsOf([...new Set(alts.map(a=>a.d))],d=>alts.filter(a=>a.d==d).length);
+  $("#out").innerHTML=head+besidesLine(common)+`<div class="cols" data-n="${cols.length}">${cols.map(c=>`<div>${cards.filter((_,i)=>c.includes(alts[i].d)).join("")}</div>`).join("")}</div>`;
   headVideo();
   if(!keepView){ const st=routeSteps(); if(st.length){ fit(st.flatMap(s=>[s.from,s.to])); } }
   draw();
