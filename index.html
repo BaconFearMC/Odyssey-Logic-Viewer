@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" type="image/png" href="icon/AbilityDownThrow.png">
+<link rel="icon" type="image/png" href="icon/AbilityDeath.png">
 <title>Power Moon Logic Graph</title>
 <style>
 /* Fredoka One (SIL Open Font License) */
@@ -605,6 +605,8 @@ const where=id=>{ const n=M.nodes[id]; return n?stageName(n.stage):""; };
 let L={pos:{},boxes:[],ids:[]};
 /* story areas sit under their kingdom; every other subarea goes to its right */
 const STORY=["CapWorldTowerStage","SandWorldUnderground000Stage","SandWorldUnderground001Stage","CityWorldMainTowerStage","CityWorldFactoryStage","SeaWorldUtsuboCaveStage","ForestWorldTowerStage","ForestWorldBossStage","MoonWorldCaptureParadeStage","SnowWorldTownStage","SnowWorldLobby000Stage","MoonWorldBasementStage","Special1WorldTowerBombTailStage","Special1WorldTowerStackerStage","Special1WorldTowerFireBlowerStage","Special1WorldTowerCapThrowerStage","Special2WorldLavaStage","Special2WorldCloudStage","Special2WorldKoopaStage","SandWorldPyramid001Stage","SandWorldPyramid000Stage","MoonWorldWeddingRoomStage"];
+/* refights and tower battles: small blue cells in a strip along the bottom, under everything else */
+const MINI=["Special1WorldTowerBombTailStage","Special1WorldTowerStackerStage","Special1WorldTowerFireBlowerStage","Special1WorldTowerCapThrowerStage",...OLV.FIXED.map(f=>f[0])];
 /* Deep Woods (with the two rooms behind its doors) has a page of its own */
 const DEEP=["ForestWorldWoodsStage","ForestWorldWoodsCostumeStage","ForestWorldWoodsTreasureStage"];
 const pageOf=o=>DEEP.includes(o.stage)?"Deep Woods":o.kingdom;
@@ -627,7 +629,7 @@ function layout(kingdom){
       if(d<110){ const f=(110-d)/d/2; A[0]-=dx*f; A[1]-=dy*f; B[0]+=dx*f; B[1]+=dy*f; } }
     const mx=Math.min(...ids.map(i=>p[i][0])), my=Math.min(...ids.map(i=>p[i][1]));
     ids.forEach(i=>p[i]=[p[i][0]-mx+110,p[i][1]-my+130]);
-    return {stage,ids,p,w:Math.max(360,Math.max(...ids.map(i=>p[i][0]))+110),h:Math.max(...ids.map(i=>p[i][1]))+80,main:stage==main,story:STORY.includes(stage)};
+    return {stage,ids,p,w:Math.max(360,Math.max(...ids.map(i=>p[i][0]))+110),h:Math.max(...ids.map(i=>p[i][1]))+80,main:stage==main,story:STORY.includes(stage),mini:MINI.includes(stage)};
   });
   for(const [top,,bottom] of OLV.FIXED){
     const A=boxes.find(b=>b.stage==top), B=boxes.find(b=>b.stage==bottom); if(!A||!B) continue;
@@ -643,11 +645,14 @@ function layout(kingdom){
   for(const b of boxes){ const has=new Set(b.ids);
     b.weight=BASE_WEIGHT*(b.sub?2:1)+M.edges.filter(e=>e.k=="route"&&has.has(e.a)&&has.has(e.b)).length; }
   const sum=list=>list.reduce((s,b)=>s+b.weight,0);
-  const top=boxes.find(b=>b.main), story=boxes.filter(b=>b.story).sort((a,b)=>STORY.indexOf(a.stage)-STORY.indexOf(b.stage)),
-    other=boxes.filter(b=>!b.main&&!b.story).sort((a,b)=>b.weight-a.weight);
+  const mini=boxes.filter(b=>b.mini).sort((a,b)=>MINI.indexOf(a.stage)-MINI.indexOf(b.stage)), rest=boxes.filter(b=>!b.mini);
+  const top=rest.find(b=>b.main), story=rest.filter(b=>b.story).sort((a,b)=>STORY.indexOf(a.stage)-STORY.indexOf(b.stage)),
+    other=rest.filter(b=>!b.main&&!b.story).sort((a,b)=>b.weight-a.weight);
   /* the whole map is screen shaped, and big enough that the overworld keeps about its authored spacing */
-  const [,,fw,fh]=frame(), all=Math.max(1,sum(boxes)), big=top||boxes[0];
-  const z=big?Math.min(1,Math.sqrt(fw*fh*big.weight/all/(big.w*big.h))):1;
+  const [,,fw,fh]=frame(), all=Math.max(1,sum(rest)), big=top||rest[0];
+  /* share of the height for the strip: one row, or two when the screen is too narrow. Stacked room pairs need a bit more */
+  const rows=mini.length&&fw*.92/mini.length<110?2:1, share=mini.length?(mini.some(b=>b.sub)?.2:.13)*(rows>1?1.6:1):0;
+  const z=big?Math.min(1,Math.sqrt(fw*fh*(1-share)*big.weight/all/(big.w*big.h))):1;
   const W=fw/z, H=fh/z, px=1/(z*.92) /* one screen pixel once fit() has framed the map */, GAP=8*px;
   /* squarified treemap: fills the rectangle with areas proportional to weight, keeping cells as square as it can */
   const treemap=(list,x,y,w,h)=>{
@@ -664,16 +669,19 @@ function layout(kingdom){
       rest=rest.slice(n); total-=s;
     }
   };
+  const SH=(H+GAP)*share, BH=H+GAP-SH /* height left for everything above the strip */;
+  const cols=Math.ceil(mini.length/rows);
+  mini.forEach((b,i)=>Object.assign(b,{x:(i%cols)*(W+GAP)/cols,y:BH+Math.floor(i/cols)*SH/rows,w:(W+GAP)/cols,h:SH/rows}));
   /* overworld top left, story areas under it, every other subarea to the right */
   const left=(top?[top]:[]).concat(story);
   let lw=(W+GAP)*sum(left)/all;
   if(left.length&&other.length&&W+GAP-lw>=110*px){
-    treemap(other,lw,0,W+GAP-lw,H+GAP);
+    treemap(other,lw,0,W+GAP-lw,BH);
   } else lw=W+GAP; /* too little on the right for a column of its own: it goes under the overworld too */
   const under=lw>W?story.concat(other):story;
-  if(top){ const th=(H+GAP)*(under.length?top.weight/(top.weight+sum(under)):1);
-    Object.assign(top,{x:0,y:0,w:lw,h:th}); if(under.length) treemap(under,0,th,lw,H+GAP-th); }
-  else treemap(left.length?under:other,0,0,W+GAP,H+GAP);
+  if(top){ const th=BH*(under.length?top.weight/(top.weight+sum(under)):1);
+    Object.assign(top,{x:0,y:0,w:lw,h:th}); if(under.length) treemap(under,0,th,lw,BH-th); }
+  else treemap(left.length?under:other,0,0,W+GAP,BH);
   /* spread each area's nodes over its cell, leaving room for the title and the icons */
   for(const b of boxes){
     b.w-=GAP; b.h-=GAP;
@@ -709,8 +717,8 @@ let morph=null;
 const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
 function pieces(){
   const byPlace=(a,b)=>a.x-b.x||a.y-b.y;
-  const boxes=L.boxes.map(b=>({x:b.x,y:b.y,w:b.w,h:b.h,main:b.main,label:stageName(b.stage),
-    c:b.main?[230,194,0,.045]:b.story?[184,148,0,.17]:[130,16,28,.34], l:b.main?[230,194,0,.45]:b.story?[196,160,0,.75]:[176,48,60,.7]})).sort((a,b)=>b.main-a.main||byPlace(a,b));
+  const boxes=L.boxes.map(b=>({x:b.x,y:b.y,w:b.w,h:b.h,main:b.main,label:stageName(b.stage),mini:b.mini,
+    c:b.mini?[14,30,92,.85]:b.main?[230,194,0,.045]:b.story?[184,148,0,.17]:[130,16,28,.34], l:b.mini?[64,96,190,.85]:b.main?[230,194,0,.45]:b.story?[196,160,0,.75]:[176,48,60,.7]})).sort((a,b)=>b.main-a.main||byPlace(a,b));
   const arrows=[];
   for(const e of M.edges){ const A=L.pos[e.a],B=L.pos[e.b], usable=e.o.filter(o=>o.d<=S.diff);
     if(!A||!B||hidden(e.a)||hidden(e.b)||!usable.length||e.k=="exit") continue;
@@ -908,7 +916,7 @@ function paint(){
   const steps=routeSteps(), onRoute=new Set(steps.flatMap(s=>[s.from,s.to])), focus=hover||S.node;
   for(const b of L.boxes){ const [x,y]=scr([b.x,b.y]); cx.fillStyle=b.main?"rgba(230,194,0,.045)":b.story?"rgba(184,148,0,.17)":"rgba(130,16,28,.34)"; cx.strokeStyle=b.main?"rgba(230,194,0,.45)":b.story?"rgba(196,160,0,.75)":"rgba(176,48,60,.7)"; cx.lineWidth=1.5;
     cx.fillRect(x,y,b.w*cam.z,b.h*cam.z); cx.strokeRect(x,y,b.w*cam.z,b.h*cam.z);
-    cx.fillStyle=b.main||b.story?"#e6c200":"#f08a92"; cx.textAlign="left"; cx.font=`${Math.max(10,Math.min(30,34*cam.z))}px "Fredoka One",sans-serif`; cx.fillText(stageName(b.stage),x+10*cam.z+2,y+44*cam.z+4,Math.max(20,b.w*cam.z-6)); /* squeeze long names into their box */
+    cx.fillStyle=b.mini?"#a9c1ff":b.main||b.story?"#e6c200":"#f08a92"; cx.textAlign="left"; cx.font=`${Math.max(10,Math.min(30,34*cam.z))}px "Fredoka One",sans-serif`; cx.fillText(stageName(b.stage),x+10*cam.z+2,y+44*cam.z+4,Math.max(20,b.w*cam.z-6)); /* squeeze long names into their box */
     if(b.sub){ const sy=y+b.sub.y*cam.z; cx.beginPath(); cx.moveTo(x,sy); cx.lineTo(x+b.w*cam.z,sy); cx.stroke(); cx.fillText(stageName(b.sub.stage),x+10*cam.z+2,sy+44*cam.z+4,Math.max(20,b.w*cam.z-6)); } }
   const open=new Set(), shut=new Set();
   for(const e of M.edges){ const ok=e.o.some(o=>o.d<=S.diff); for(const i of [e.a,e.b]) (ok?open:shut).add(i); }
