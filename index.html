@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" type="image/png" href="icon/AbilityHealthUp.png">
+<link rel="icon" type="image/png" href="icon/AbilityDownThrow.png">
 <title>Power Moon Logic Graph</title>
 <style>
 /* Fredoka One (SIL Open Font License) */
@@ -637,33 +637,54 @@ function layout(kingdom){
     A.sub={stage:B.stage,y:A.h}; A.ids=A.ids.concat(B.ids); A.w=w; A.h+=B.h;
     boxes.splice(boxes.indexOf(B),1);
   }
-  boxes.sort((a,b)=>b.main-a.main||b.h-a.h);
-  const pos={}, GAP=60;
-  const rows=(list,limit)=>{ const out=[]; let r=null;
-    for(const b of list){ if(!r||r.w+GAP+b.w>limit){ out.push(r={list:[b],w:b.w,h:b.h}); } else{ r.list.push(b); r.w+=GAP+b.w; r.h=Math.max(r.h,b.h); } }
-    return out; };
-  const tall=rs=>rs.reduce((s,r)=>s+r.h,0)+GAP*Math.max(0,rs.length-1);
-  /* stretch every box so the block fills W x H; spreading nodes apart can never overlap them */
-  const fill=(rs,x0,y0,W,H)=>{ const k=(H-GAP*(rs.length-1))/rs.reduce((s,r)=>s+r.h,0); let y=y0;
-    for(const r of rs){ const h=r.h*k, f=(W-GAP*(r.list.length-1))/r.list.reduce((s,b)=>s+b.w,0); let x=x0;
-      for(const b of r.list){ const w=b.w*f, sx=w/b.w, sy=h/b.h; for(const i of b.ids) b.p[i]=[b.p[i][0]*sx,b.p[i][1]*sy]; if(b.sub) b.sub.y*=sy; b.x=x; b.y=y; b.w=w; b.h=h; x+=w+GAP; }
-      y+=h+GAP; } };
-  const top=boxes.find(b=>b.main), story=boxes.filter(b=>b.story).sort((a,b)=>STORY.indexOf(a.stage)-STORY.indexOf(b.stage)), other=boxes.filter(b=>!b.main&&!b.story).sort((a,b)=>b.h-a.h);
-  const colW=Math.max(top?top.w:0,...story.map(b=>b.w));
-  const left=(top?[{list:[top],w:top.w,h:top.h}]:[]).concat(rows(story,colW));
-  const [,,fw,fh]=frame(), minW=Math.max(0,...other.map(b=>b.w)), maxW=other.reduce((s,b)=>s+b.w+GAP,0);
-  let best=null;
-  for(let i=0;i<=(other.length?80:0);i++){
-    const rs=rows(other,minW+(maxW-minW)*i/80), ow=Math.max(0,...rs.map(r=>r.w));
-    const W=(left.length?colW:0)+(left.length&&rs.length?GAP:0)+ow, H=Math.max(tall(left),tall(rs)), z=Math.min(fw/W,fh/H);
-    if(!best||z>best.z) best={z,rs,ow,W,H};
+  /* each area gets screen space in proportion to its node connections; the small base keeps quiet rooms readable.
+     Every logic level counts, so the map does not reshuffle when the level changes */
+  const pos={}, BASE_WEIGHT=3;
+  for(const b of boxes){ const has=new Set(b.ids);
+    b.weight=BASE_WEIGHT*(b.sub?2:1)+M.edges.filter(e=>e.k=="route"&&has.has(e.a)&&has.has(e.b)).length; }
+  const sum=list=>list.reduce((s,b)=>s+b.weight,0);
+  const top=boxes.find(b=>b.main), story=boxes.filter(b=>b.story).sort((a,b)=>STORY.indexOf(a.stage)-STORY.indexOf(b.stage)),
+    other=boxes.filter(b=>!b.main&&!b.story).sort((a,b)=>b.weight-a.weight);
+  /* the whole map is screen shaped, and big enough that the overworld keeps about its authored spacing */
+  const [,,fw,fh]=frame(), all=Math.max(1,sum(boxes)), big=top||boxes[0];
+  const z=big?Math.min(1,Math.sqrt(fw*fh*big.weight/all/(big.w*big.h))):1;
+  const W=fw/z, H=fh/z, px=1/(z*.92) /* one screen pixel once fit() has framed the map */, GAP=8*px;
+  /* squarified treemap: fills the rectangle with areas proportional to weight, keeping cells as square as it can */
+  const treemap=(list,x,y,w,h)=>{
+    let rest=list.slice(), total=sum(rest);
+    while(rest.length){
+      const side=Math.min(w,h), k=w*h/total;
+      const worst=row=>{ const s=sum(row)*k, t=s/side; return Math.max(...row.map(b=>{ const l=b.weight*k/s*side; return Math.max(l/t,t/l); })); };
+      let n=1; while(n<rest.length&&worst(rest.slice(0,n+1))<=worst(rest.slice(0,n))) n++;
+      const row=rest.slice(0,n), s=sum(row), tall=w>=h, t=(tall?w:h)*s/total;
+      let at=tall?y:x;
+      for(const b of row){ const l=side*b.weight/s;
+        Object.assign(b,tall?{x,y:at,w:t,h:l}:{x:at,y,w:l,h:t}); at+=l; }
+      if(tall){ x+=t; w-=t; } else{ y+=t; h-=t; }
+      rest=rest.slice(n); total-=s;
+    }
+  };
+  /* overworld top left, story areas under it, every other subarea to the right */
+  const left=(top?[top]:[]).concat(story);
+  let lw=(W+GAP)*sum(left)/all;
+  if(left.length&&other.length&&W+GAP-lw>=110*px){
+    treemap(other,lw,0,W+GAP-lw,H+GAP);
+  } else lw=W+GAP; /* too little on the right for a column of its own: it goes under the overworld too */
+  const under=lw>W?story.concat(other):story;
+  if(top){ const th=(H+GAP)*(under.length?top.weight/(top.weight+sum(under)):1);
+    Object.assign(top,{x:0,y:0,w:lw,h:th}); if(under.length) treemap(under,0,th,lw,H+GAP-th); }
+  else treemap(left.length?under:other,0,0,W+GAP,H+GAP);
+  /* spread each area's nodes over its cell, leaving room for the title and the icons */
+  for(const b of boxes){
+    b.w-=GAP; b.h-=GAP;
+    const span=(ids,k)=>{ const v=ids.map(i=>b.p[i][k]), lo=Math.min(...v), d=Math.max(...v)-lo; return i=>d>1?(b.p[i][k]-lo)/d:.5; };
+    const side=Math.min(18*px,b.w*.2), fx=span(b.ids,0);
+    const place=(ids,y0,h)=>{ const above=Math.min(36*px,h*.34), below=Math.min(18*px,h*.18), fy=span(ids,1);
+      for(const i of ids) pos[i]=[b.x+side+fx(i)*(b.w-2*side),b.y+y0+above+fy(i)*(h-above-below)]; };
+    if(b.sub){ const cut=b.sub.y; b.sub.y=b.h/2; /* a painting room and the room it leads to, stacked */
+      place(b.ids.filter(i=>b.p[i][1]<cut),0,b.h/2); place(b.ids.filter(i=>b.p[i][1]>=cut),b.h/2,b.h/2); }
+    else place(b.ids,0,b.h);
   }
-  /* any spare width or height of the screen is shared out too */
-  const W=Math.max(best.W,fw/best.z), H=Math.max(best.H,fh/best.z), extra=W/best.W;
-  const lw=left.length?colW*(best.rs.length?extra:W/colW):0;
-  if(left.length) fill(left,0,0,lw,H);
-  if(best.rs.length) fill(best.rs,lw?lw+GAP:0,0,W-(lw?lw+GAP:0),H);
-  for(const b of boxes) for(const i of b.ids) pos[i]=[b.x+b.p[i][0],b.y+b.p[i][1]];
   L={pos,boxes,ids:Object.keys(pos).filter(i=>!hidden(i))};
 }
 /* the fixed Moon order and names, keyed by Moon id so renames in the saves cannot break it */
