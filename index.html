@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" type="image/png" href="icon/AbilityHealthUp.png">
+<link rel="icon" type="image/png" href="icon/AbilityWallet.png">
 <title>Power Moon Logic Graph</title>
 <style>
 /* Fredoka One (SIL Open Font License) */
@@ -194,7 +194,7 @@ body.hide-ui #top,body.hide-ui #left,body.hide-ui #right{display:none}
 #vidList{display:flex;flex-direction:column;gap:4px;margin-top:8px}
 #vidList button{text-align:left;font-size:12px;padding:5px 8px}
 /* ---- compact right panel: one slim block per method ---- */
-#right{width:min(380px,40vw)}
+#right{width:min(460px,42vw)}
 #right .scroll{padding:8px}
 #right h2{margin:8px 0 4px}
 #right h2:first-child{margin-top:0}
@@ -208,9 +208,9 @@ body.hide-ui #top,body.hide-ui #left,body.hide-ui #right{display:none}
 #right .mhead small{color:var(--dim);font-size:11px}
 #right .mbody{padding:1px 7px 3px}
 #right .chips{gap:3px;margin:2px 0}
-#right .chip{font-size:12px;gap:4px;padding:0 6px 0 3px}
-#right .chip img{width:26px;height:26px}
-#right .chip .ci i img{width:14px;height:14px}
+#right .chip{font-size:14px;gap:5px;padding:1px 8px 1px 4px}
+#right .chip img{width:31px;height:31px}
+#right .chip .ci i img{width:17px;height:17px}
 #right .method ol{font-size:12.5px;padding-left:20px;margin-top:3px}
 #right .method .note,#right .mbody>small{font-size:11px;margin:2px 0}
 #right h3{margin:6px 0 2px}
@@ -218,12 +218,20 @@ body.hide-ui #top,body.hide-ui #left,body.hide-ui #right{display:none}
 #right .vid{font-size:10.5px;padding:0 6px}
 #right .card>small{display:inline;margin-left:6px}
 #right .scen{padding:0 5px;border:1px solid var(--gold);color:var(--gold);font-size:10.5px;text-transform:uppercase;white-space:nowrap}
+/* wide screens: a bigger planner on the left, and the answer fills everything to its right */
 @media (min-width:861px){
-  body.focus{--w:min(440px,44vw)}
-  body.focus.kit{--w:min(560px,50vw)}
-  body.focus.answer{--rw:min(400px,calc(100vw - var(--w) - 34px))}
-  body.focus.answer #left{left:calc(50% - (var(--w) + var(--rw) + 10px)/2)}
-  body.focus.answer #right{width:var(--rw);left:calc(50% - (var(--w) + var(--rw) + 10px)/2 + var(--w) + 10px)}
+  body.focus,body.focus.kit{--w:clamp(440px,40vw,640px)}
+  body.focus #left .scroll{font-size:19px}
+  body.focus #left h2{font-size:21px}
+  body.focus #left .field label{font-size:17px}
+  body.focus #left input[type=text]{padding:14px;font-size:20px}
+  body.focus #left .row>button{padding:12px}
+  body.focus #left #diff button{font-size:17px}
+  body.focus.answer #left,body.focus.answer #right{top:72px;bottom:60px;height:auto;max-height:none;margin:0}
+  body.focus.answer #left{left:12px}
+  body.focus.answer #right{left:calc(var(--w) + 22px);right:12px;width:auto}
+  body.focus.answer #out{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:0 8px;align-content:start;align-items:start}
+  body.focus.answer #out>:not(.card){grid-column:1/-1}
 }
 @media (max-width:860px){
   #right{width:auto;max-height:55vh}
