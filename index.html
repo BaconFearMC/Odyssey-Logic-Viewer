@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" type="image/png" href="icon/AbilitySideFlip.png">
+<link rel="icon" type="image/png" href="icon/AbilityDownThrow.png">
 <title>Power Moon Logic Graph</title>
 <style>
 /* Fredoka One (SIL Open Font License) */
@@ -255,6 +255,16 @@ body:not(.names) #right .chip:not(.text) .nm{display:none}
 #right .chip.miss:not(.text){outline:2px dashed #ff6b6b;border-radius:8px}
 #right .card.method,#right .method{margin-bottom:8px}
 #right .mbody{padding:2px 8px 6px}
+/* kit mode: what you have recedes, methods needing more recede further */
+#right .need{display:flex;flex-wrap:wrap;gap:0 14px;align-items:center}
+#right .chip.have{opacity:.4}
+#right .count{font-size:12px;text-transform:capitalize}
+#right .closehead{color:var(--casual)}
+#right .farhead{opacity:.55}
+#right .card.method.far{opacity:.45}
+#right .card.method.far:hover,#right .card.method.far.sel{opacity:.8}
+#right .card.method.far .chip:not(.text) img{width:36px;height:36px}
+#right .card.method.far .chip:not(.text) .ci i img{width:16px;height:16px}
 </style>
 </head>
 <body data-tab="" class="focus">
@@ -1166,7 +1176,7 @@ function solve(){
     const full=new Set([...S.kit,...ctx.events,...ctx.access]);
     for(const a of n.alts) a.miss=a.atoms.filter(x=>x[0]=="@"?!S.reach.seen.has(x.slice(1)):!OLV.owns(full,x));
     n.alts.sort(routeOrder);
-    S.reach=null; note=`<div class="note" style="color:var(--red)">Missing items in red</div>`;
+    S.reach=null; note=`<div class="note" style="color:var(--red)">Red = still needed. Faded = you have it.</div>`;
   }
   if(!n.alts.length){ out.innerHTML=head+`<div class="note">No route found. Try harder logic.</div>`; headVideo(); return draw(); }
   renderRoutes(head+note+(n.truncated&&S.mode=="needs"?`<div class="note">Leanest options shown.</div>`:""));
@@ -1256,7 +1266,11 @@ function columnsOf(levels,count){
 function renderRoutes(head,keepView){
   S.head=head;
   /* by level, keeping the earliest scenario first inside each */
-  const alts=S.result.alts.sort((a,b)=>a.d-b.d), common=commonOf(alts.map(a=>a.atoms));
+  const gap=S.mode=="kit"&&!!(S.result.alts[0]&&S.result.alts[0].miss); /* not reachable yet: rank by what is still missing */
+  const alts=S.result.alts.sort(gap?(a,b)=>a.miss.length-b.miss.length||routeOrder(a,b):(a,b)=>a.d-b.d), common=gap?[]:commonOf(alts.map(a=>a.atoms));
+  const best=gap?alts[0].miss.length:0, far=a=>gap&&a.miss.length>best;
+  const gapHead=(a,i)=>i&&far(alts[i-1])==far(a)?"":`<h3 class="${far(a)?"farhead":"closehead"}">${far(a)?"Needs more":"Closest for you"}</h3>`;
+  const need=a=>{ const have=a.atoms.filter(x=>!a.miss.includes(x)); return chips(a.miss,"miss")+(have.length?chips(have,"have"):""); };
   const moon=targetMoon();
   const cards=alts.map((a,i)=>{
     const open=i==S.sel&&S.open;
@@ -1264,9 +1278,9 @@ function renderRoutes(head,keepView){
     a.steps.forEach((s,j)=>{ if(hidden(s.to)) carry.push(...s.atoms); else{ shown.push({...s,j,atoms:[...new Set([...carry,...s.atoms])]}); carry=[]; } });
     const steps=open?`<ol>${shown.map(s=>`<li data-step="${s.j}">${esc(s.k=="moon"?"Collect: "+nodeName(S.to):s.k=="exit"?"Leave to "+nodeName(s.to):s.k=="door"?"Enter "+stageName((M.nodes[s.to]||{}).stage):nodeName(s.to))}${s.atoms.length?chips(s.atoms):""}</li>`).join("")}</ol>`:"";
     const scen=a.change?`<span class="scen">Scenario changes on the way</span>`:scenTag(a.sc,kingdomOf(S.to));
-    return `${levelHead(alts,i)}<div class="card method ${OLV.DIFF[a.d]} ${i==S.sel?"sel":""}" data-alt="${i}">${methodHead(i+1,`${scen}<small>${open?"&#9662;":"&#9656;"} ${shown.length}</small>${moon?videoChip(routeVideos(moon,a.steps),moon):""}`)}<div class="mbody">${rest(a.atoms,common)}${a.miss&&a.miss.length?`<small>Missing</small>${chips(a.miss,"miss")}`:""}${steps}</div></div>`;
+    return `${gap?gapHead(a,i):levelHead(alts,i)}<div class="card method ${OLV.DIFF[a.d]} ${far(a)?"far":""} ${i==S.sel?"sel":""}" data-alt="${i}">${methodHead(i+1,`${gap?`<span class="count">${OLV.DIFF[a.d]} · missing ${a.miss.length}</span>`:""}${scen}<small>${open?"&#9662;":"&#9656;"} ${shown.length}</small>${moon?videoChip(routeVideos(moon,a.steps),moon):""}`)}<div class="mbody">${gap?`<div class="need">${need(a)}</div>`:rest(a.atoms,common)}${steps}</div></div>`;
   });
-  const cols=columnsOf([...new Set(alts.map(a=>a.d))],d=>alts.filter(a=>a.d==d).length);
+  const cols=gap?[[...new Set(alts.map(a=>a.d))]]:columnsOf([...new Set(alts.map(a=>a.d))],d=>alts.filter(a=>a.d==d).length);
   $("#out").innerHTML=head+besidesLine(common)+`<div class="cols" data-n="${cols.length}">${cols.map(c=>`<div>${cards.filter((_,i)=>c.includes(alts[i].d)).join("")}</div>`).join("")}</div>`;
   headVideo();
   if(!keepView){ const st=routeSteps(); if(st.length){ fit(st.flatMap(s=>[s.from,s.to])); } }
