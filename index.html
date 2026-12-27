@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" type="image/png" href="icon/AbilityDownThrow.png">
+<link rel="icon" type="image/png" href="icon/AbilitySideFlip.png">
 <title>Power Moon Logic Graph</title>
 <style>
 /* Fredoka One (SIL Open Font License) */
@@ -243,6 +243,18 @@ body.hide-ui #top,body.hide-ui #left,body.hide-ui #right{display:none}
 @media (max-width:860px){
   #right{width:auto;max-height:55vh}
 }
+/* fixed ability rows */
+#abil{grid-template-columns:repeat(12,minmax(0,1fr))}
+/* methods: big icons, names on request */
+#right .chips{gap:8px;margin:4px 0;align-items:center}
+#right .chip:not(.text){background:none;border:0;padding:0;gap:6px}
+#right .chip:not(.text) img{width:58px;height:58px}
+#right .chip:not(.text) .ci i img{width:24px;height:24px}
+#right .chip .ci{position:relative}
+body:not(.names) #right .chip:not(.text) .nm{display:none}
+#right .chip.miss:not(.text){outline:2px dashed #ff6b6b;border-radius:8px}
+#right .card.method,#right .method{margin-bottom:8px}
+#right .mbody{padding:2px 8px 6px}
 </style>
 </head>
 <body data-tab="" class="focus">
@@ -262,6 +274,7 @@ body.hide-ui #top,body.hide-ui #left,body.hide-ui #right{display:none}
   <div class="row"><button id="resetFrom">Reset start</button><button id="clear">Clear route</button></div>
   <h2>Hardest logic allowed</h2>
   <div class="row" id="diff"></div>
+  <label class="check"><input type="checkbox" id="names">Show move names</label>
   <div id="kitBox">
     <h2>Abilities</h2><div class="row"><button data-set="ab,1">All</button><button data-set="ab,0">None</button></div><div class="icons" id="abil"></div>
     <h2>Captures</h2><div class="row"><button data-set="cap,1">All</button><button data-set="cap,0">None</button></div><div class="icons" id="caps"></div>
@@ -549,6 +562,14 @@ const S={kingdom:"Cap Kingdom",from:null,to:null,mode:"needs",diff:2,kit:new Set
 
 /* ---- load: always the live logic/ folder, so new saves show up with no rebuild ---- */
 async function get(path){ const r=await fetch(BASE+path,{cache:"no-cache"}); if(!r.ok) throw new Error(path+" ("+r.status+")"); return r.text(); }
+/* one connection per alternative way, per direction; "Any Cap Throw" counts as all four throws; Moon access included */
+function countLinks(j){
+  const w=j.workspace||j, edges=(w.routeEdges||[]).filter(e=>e.source!="generated");
+  const dirs=new Set(edges.map(e=>e.from_node_id+">"+e.to_node_id));
+  const ways=e=>OLV.options(e.requirement_expr,e.difficulty,e.option_scenarios).reduce((n,o)=>n+4**o.t.filter(t=>t=="AnyThrow").length,0);
+  const link=(e,n)=>({home:e.kingdom||j.kingdom,from:e.from_node_id,stage:e.stage,n});
+  return [...edges.map(e=>link(e,ways(e)*(dirs.has(e.to_node_id+">"+e.from_node_id)?1:2))), ...(w.moonAccess||[]).map(m=>link(m,ways(m)))];
+}
 async function load(){
   try{ await get("logic/templates/logic_tokens.csv"); }catch(e){ BASE=RAW; }
   const failed=[];
@@ -560,8 +581,8 @@ async function load(){
   if(!saves.length) throw new Error("No kingdom saves could be read.");
   const [tokens,entrances,paintings,embedded]=await Promise.all(["logic_tokens","entrance_links","painting_links","embedded_zones"].map(n=>opt("logic/templates/"+n+".csv")));
   M=OLV.buildModel(saves,{tokens,entrances,paintings,embedded});
-  /* every node connection written in the saves, before the graph merges or hides any */
-  M.links=saves.flatMap(j=>((j.workspace||j).routeEdges||[]).filter(e=>e.source!="generated").map(e=>({home:j.kingdom,from:e.from_node_id})));
+  /* every way through the saves: see countLinks */
+  M.links=saves.flatMap(countLinks);
   /* tokens the editor knows that the CSV does not have yet */
   for(const s of saves) for(const r of s.workspace.logicTokens||[]) if(!M.tokens[r.token]) M.tokens[r.token]={name:r.display_name||r.token,type:r.token_type,pre:"",always:r.always_unlocked=="true",thr:r.requires_any_cap_throw=="true"};
   const rank=new Map(MOON_ORDER.map(([id,name],i)=>[id,{i,name}]));
@@ -1010,7 +1031,7 @@ function iconFile(t){
   return AB_ICON[t]||"Ability"+t;
 }
 const img=(t,alt)=>{ const f=iconFile(t); return f?`<img src="${BASE}icon/${f}.png" alt="${alt?esc(alt):""}" onerror="this.replaceWith(document.createTextNode(this.alt))">`:""; };
-function atomIcon(a){ return a.startsWith("MinHp")?`<span class="hp">${img("HealthUp")}<sup>${+a.slice(5)-1}</sup></span>`:img(a); }
+function atomIcon(a){ return a.startsWith("MinHp")?`<span class="hp">${img("HealthUp","Health Up")}<sup>${+a.slice(5)-1}</sup></span>`:img(a,atomName(a)); }
 function atomName(a){
   if(a[0]=="@") return "Also reach "+nodeName(a.slice(1));
   if(a=="AnyThrow") return "Any Cap Throw";
@@ -1027,7 +1048,7 @@ const tokRank=a=>{ const t=a.startsWith("MinHp")||a=="AnyThrow"||a=="RequiresDea
 const byName=(a,b)=>tokRank(a)-tokRank(b)||atomName(a).localeCompare(atomName(b));
 /* a progressive move already stands for what it is built on */
 const topOnly=atoms=>{ const under=new Set(atoms.flatMap(builtOn)); return atoms.filter(a=>!under.has(a)); };
-const chips=(atoms,cls="")=>atoms.length?`<div class="chips">${topOnly(atoms).sort(byName).map(a=>`<span class="chip ${cls}">${badged(a)}${esc(atomName(a))}</span>`).join("")}</div>`:`<div class="chips"><span class="chip">No abilities needed</span></div>`;
+const chips=(atoms,cls="")=>atoms.length?`<div class="chips">${topOnly(atoms).sort(byName).map(a=>`<span class="chip ${cls}${iconFile(a)?"":" text"}" title="${esc(atomName(a))}">${badged(a)}<span class="nm">${esc(atomName(a))}</span></span>`).join("")}</div>`:`<div class="chips"><span class="chip text">No abilities needed</span></div>`;
 
 /* ---- logic videos ----
    Titles on the SMO Randomizer Logic channel read "Cap (from Central Plaza CP) - <Moon> - Frog".
@@ -1243,7 +1264,7 @@ function renderRoutes(head,keepView){
     a.steps.forEach((s,j)=>{ if(hidden(s.to)) carry.push(...s.atoms); else{ shown.push({...s,j,atoms:[...new Set([...carry,...s.atoms])]}); carry=[]; } });
     const steps=open?`<ol>${shown.map(s=>`<li data-step="${s.j}">${esc(s.k=="moon"?"Collect: "+nodeName(S.to):s.k=="exit"?"Leave to "+nodeName(s.to):s.k=="door"?"Enter "+stageName((M.nodes[s.to]||{}).stage):nodeName(s.to))}${s.atoms.length?chips(s.atoms):""}</li>`).join("")}</ol>`:"";
     const scen=a.change?`<span class="scen">Scenario changes on the way</span>`:scenTag(a.sc,kingdomOf(S.to));
-    return `${levelHead(alts,i)}<div class="card method ${OLV.DIFF[a.d]} ${i==S.sel?"sel":""}" data-alt="${i}">${methodHead(i+1,`${scen}<small>${open?"&#9662;":"&#9656;"} ${shown.length} steps</small>${moon?videoChip(routeVideos(moon,a.steps),moon):""}`)}<div class="mbody">${rest(a.atoms,common)}${a.miss&&a.miss.length?`<small>Missing</small>${chips(a.miss,"miss")}`:""}${steps}</div></div>`;
+    return `${levelHead(alts,i)}<div class="card method ${OLV.DIFF[a.d]} ${i==S.sel?"sel":""}" data-alt="${i}">${methodHead(i+1,`${scen}<small>${open?"&#9662;":"&#9656;"} ${shown.length}</small>${moon?videoChip(routeVideos(moon,a.steps),moon):""}`)}<div class="mbody">${rest(a.atoms,common)}${a.miss&&a.miss.length?`<small>Missing</small>${chips(a.miss,"miss")}`:""}${steps}</div></div>`;
   });
   const cols=columnsOf([...new Set(alts.map(a=>a.d))],d=>alts.filter(a=>a.d==d).length);
   $("#out").innerHTML=head+besidesLine(common)+`<div class="cols" data-n="${cols.length}">${cols.map(c=>`<div>${cards.filter((_,i)=>c.includes(alts[i].d)).join("")}</div>`).join("")}</div>`;
@@ -1254,8 +1275,8 @@ function renderRoutes(head,keepView){
 /* always in the fixed Moon order; ones out of reach are dimmed in place */
 const moonList=(ms,can)=>ms.map(m=>{ const no=can&&!can.has(m); return `<div class="card moon ${no?"dim":""}" data-moon="${esc(m.id)}">${esc(m.name)}${videoChip(videosFor(m),m)}<small>${no?"Not yet · ":""}${esc(stageName(m.stage))}${m.rock?" · Moon Rock":""}${m.multi?" · Multi Moon":""}</small></div>`; }).join("");
 /* Wooded and Deep Woods share a save, so those are split by the page each connection starts on */
-const connections=k=>M.links.filter(l=>(M.nodes[l.from]?pageOf(M.nodes[l.from]):l.home)==k).length;
-function intro(){ return `<h2 class="khead"><span>${esc(S.kingdom)}</span><span>${connections(S.kingdom)} node connections</span></h2><div class="note">Pick a Moon or place, or click a node.</div><h2>Moons</h2>`+moonList(M.moons.filter(m=>pageOf(m)==S.kingdom)); }
+const connections=k=>M.links.filter(l=>(M.nodes[l.from]?pageOf(M.nodes[l.from]):DEEP.includes(l.stage)?"Deep Woods":l.home)==k).reduce((n,l)=>n+l.n,0);
+function intro(){ return `<h2 class="khead"><span>${esc(S.kingdom)}</span><span>${connections(S.kingdom).toLocaleString("en-US")} node connections</span></h2><div class="note">Pick a Moon or place, or click a node.</div><h2>Moons</h2>`+moonList(M.moons.filter(m=>pageOf(m)==S.kingdom)); }
 function showNode(){
   const id=S.node; if(!id){ return S.result?renderRoutes(S.head):solve(); }
   const atoms=o=>[...o.t,...(o.n||[]).map(n=>"@"+n),...(o.death?["RequiresDeath"]:[]),...(o.hp?["MinHp"+o.hp]:[])];
@@ -1325,13 +1346,20 @@ function tokButton(t,name){
   b.innerHTML=(img(t,name)||`<span>${esc(name)}</span>`)+(pre.length?`<i>${pre.map(p=>img(p)).join("")}</i>`:"")+(t=="AnyThrow"?"<u>ANY</u>":"");
   return b;
 }
+const ABIL_ROWS=[
+  ["NeutralThrow","UpThrow","DownThrow","SpinThrow","Vault","Crouch","Backflip","LongJump","Roll","RollBoost"],
+  ["GroundPound","GroundPoundJump","Dive","DoubleJump","TripleJump","SideFlip","Spin","WallJump","LedgeGrab","Climb","Swing"],
+  ["MoonLowGravity","Grab","Swim","Bike","Jaxi","RocketFlower","NpcTalk","Pipe2D","PSwitch","CapFlower","Scarecrow","Notes"],
+  ["SingleJump","CapReturnJump","AnyThrow"]];
 function buildKit(){
   let off=[]; try{ off=JSON.parse(localStorage.getItem("olv-off"))||[]; }catch(e){}
   for(const [t,k] of Object.entries(M.tokens)) if(["ability","capture"].includes(k.type)&&(!off.includes(t)||(k.always&&t!="CapReturnJump"))) S.kit.add(t);
   const label=t=>t=="AnyThrow"?"Any Cap Throw":atomName(t);
   const all=Object.keys(M.tokens);
   const abilities=[...new Set([...all.filter(t=>M.tokens[t].type=="ability"&&t!="OdysseyTravel"&&(!M.tokens[t].always||t=="CapReturnJump"||t=="SingleJump")),"AnyThrow","RequiresDeath"])];
-  for(const t of abilities.sort(byName)) $("#abil").appendChild(tokButton(t,label(t)));
+  const rows=ABIL_ROWS.map(r=>r.filter(t=>t=="AnyThrow"||M.tokens[t]));
+  const placed=new Set(rows.flat()); rows[3].push(...abilities.filter(t=>!placed.has(t)).sort(byName));
+  for(const r of rows) r.forEach((t,i)=>{ const el=tokButton(t,label(t)); if(!i) el.style.gridColumnStart=1; $("#abil").appendChild(el); });
   for(const t of all.filter(t=>M.tokens[t].type=="capture"&&!M.tokens[t].always).sort(byName)) $("#caps").appendChild(tokButton(t,label(t)));
   syncKit();
 }
@@ -1351,6 +1379,9 @@ function setTok(t,on){
 }
 const kingdomIcon=k=>realKingdom(k).toLowerCase().replace(/ kingdom|[^a-z]/g,"")+(k.startsWith("Dark ")||k.startsWith("Darker")?"access":"kingdomaccess");
 function wire(){
+  const names=$("#names"); try{ names.checked=localStorage.getItem("olv-names")=="1"; }catch(e){}
+  const show=()=>document.body.classList.toggle("names",names.checked); show();
+  names.onchange=()=>{ show(); try{ localStorage.setItem("olv-names",names.checked?"1":"0"); }catch(e){} };
   $("#kingdoms").innerHTML=OLV.KINGDOMS.filter(k=>Object.values(M.nodes).some(n=>n.kingdom==k)).flatMap(k=>k=="Wooded Kingdom"?[k,"Deep Woods"]:[k]).map(k=>`<button data-k="${esc(k)}" title="${esc(k)}" class="${k=="Deep Woods"?"deep":""}" aria-label="${esc(k)}"><img src="${BASE}icon/${kingdomIcon(k)}.png" alt="${esc(k)}"></button>`).join("");
   $("#kingdoms").onclick=e=>{ const b=e.target.closest("[data-k]"); if(!b) return;
     const k=b.dataset.k;
