@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" type="image/png" href="icon/AbilityHealthUp.png">
+<link rel="icon" type="image/png" href="icon/AbilityDownThrow.png">
 <title>Power Moon Logic Graph</title>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka+One&display=swap" rel="stylesheet">
 <style>
@@ -195,31 +195,39 @@ body.hide-ui #top,body.hide-ui #left,body.hide-ui #right{display:none}
 #vidBox a{color:var(--gold);font-size:12.5px}
 #vidList{display:flex;flex-direction:column;gap:4px;margin-top:8px}
 #vidList button{text-align:left;font-size:12px;padding:5px 8px}
-/* ---- big methods ---- */
-#right .mhead{font-size:16px;padding:8px 14px;gap:12px}
-#right .mhead small{font-size:14px}
-#right .mbody{padding:10px 12px}
-#right .method .chips,#right .besides .chips{gap:8px;margin:4px 0}
-#right .method .chip,#right .besides .chip{font-size:19px;gap:9px;padding:4px 12px 4px 6px}
-#right .method .chip img,#right .besides .chip img{width:56px;height:56px}
-#right .method .chip .ci i img,#right .besides .chip .ci i img{width:26px;height:26px}
-#right .method ol{font-size:16px;padding-left:26px}
-#right .method .mbody>small,#right .method .note,#right .besides b{font-size:14px}
-#right .vid{font-size:15px;padding:4px 12px;gap:8px}
-#right .vid::before{border-left-width:10px;border-top-width:6px;border-bottom-width:6px}
-#right .or{font-size:13px;margin:9px 0}
-#right{width:min(500px,44vw)}
+/* ---- compact right panel: one slim block per method ---- */
+#right{width:min(380px,40vw)}
+#right .scroll{padding:8px}
+#right h2{margin:8px 0 4px}
+#right h2:first-child{margin-top:0}
+#right .card.method,#right .method{border:0;border-left:4px solid var(--casual);margin:0 0 4px;padding:0}
+#right .card.method.advanced,#right .method.advanced{border-left-color:var(--advanced)}
+#right .card.method.expert,#right .method.expert{border-left-color:var(--expert)}
+#right .card.method.glitched,#right .method.glitched{border-left-color:var(--glitched)}
+#right .mhead{flex-wrap:wrap;gap:6px;padding:2px 7px 0;background:none;color:var(--casual);font-size:11px}
+#right .advanced>.mhead{color:var(--advanced)}#right .expert>.mhead{color:var(--expert)}#right .glitched>.mhead{color:var(--glitched)}
+#right .mhead em{opacity:1}
+#right .mhead small{color:var(--dim);font-size:11px}
+#right .mbody{padding:1px 7px 3px}
+#right .chips{gap:3px;margin:2px 0}
+#right .chip{font-size:12px;gap:4px;padding:0 6px 0 3px}
+#right .chip img{width:26px;height:26px}
+#right .chip .ci i img{width:14px;height:14px}
+#right .method ol{font-size:12.5px;padding-left:20px;margin-top:3px}
+#right .method .note,#right .mbody>small{font-size:11px;margin:2px 0}
+#right .besides{display:flex;align-items:center;gap:8px;padding:1px 7px;margin:3px 0 5px;border-width:1px}
+#right .vid{font-size:10.5px;padding:0 6px}
+#right .card>small{display:inline;margin-left:6px}
+#right .scen{padding:0 5px;border:1px solid var(--gold);color:var(--gold);font-size:10.5px;text-transform:uppercase;white-space:nowrap}
 @media (min-width:861px){
   body.focus{--w:min(440px,44vw)}
   body.focus.kit{--w:min(560px,50vw)}
-  body.focus.answer{--rw:min(580px,calc(100vw - var(--w) - 34px))}
+  body.focus.answer{--rw:min(400px,calc(100vw - var(--w) - 34px))}
   body.focus.answer #left{left:calc(50% - (var(--w) + var(--rw) + 10px)/2)}
   body.focus.answer #right{width:var(--rw);left:calc(50% - (var(--w) + var(--rw) + 10px)/2 + var(--w) + 10px)}
 }
 @media (max-width:860px){
-  #right{width:auto;max-height:62vh}
-  #right .method .chip,#right .besides .chip{font-size:16px}
-  #right .method .chip img,#right .besides .chip img{width:46px;height:46px}
+  #right{width:auto;max-height:55vh}
 }
 </style>
 </head>
@@ -1078,7 +1086,8 @@ function solve(){
     if(o){
       const steps=OLV.pathFrom(r,start,moon?moon.from:S.to).map(s=>({...s,atoms:OLV.atomsOf(M,s.o,ctx)}));
       if(moon) steps.push({from:moon.from,to:"goal",k:"moon",atoms:OLV.atomsOf(M,o,ctx),d:o.d});
-      S.result={alts:[{atoms:[...new Set(steps.flatMap(s=>s.atoms))],d:Math.max(0,...steps.map(s=>s.d)),steps}]};
+      const a={atoms:[...new Set(steps.flatMap(s=>s.atoms))],d:Math.max(0,...steps.map(s=>s.d)),steps}; routeScen(a,ctx.scenKingdom,ctx);
+      S.result={alts:[a]};
       return renderRoutes(head+`<div class="note" style="color:var(--casual)">Shortest route:</div>`);
     }
   }
@@ -1089,33 +1098,84 @@ function solve(){
   if(S.mode=="kit"){
     const full=new Set([...S.kit,...ctx.events,...ctx.access]);
     for(const a of n.alts) a.miss=a.atoms.filter(x=>x[0]=="@"?!S.reach.seen.has(x.slice(1)):!OLV.owns(full,x));
-    n.alts.sort((a,b)=>a.d-b.d||a.miss.length-b.miss.length);
+    n.alts.sort(routeOrder);
     S.reach=null; note=`<div class="note" style="color:var(--red)">Missing items in red</div>`;
   }
   if(!n.alts.length){ out.innerHTML=head+`<div class="note">No route found. Try harder logic.</div>`; headVideo(); return draw(); }
   renderRoutes(head+note+(n.truncated&&S.mode=="needs"?`<div class="note">Leanest options shown.</div>`:""));
 }
+/* ---- scenarios ---- */
+/* every scenario number the saves mention for a kingdom */
+const scenCache={};
+function scenariosOf(k){
+  if(!scenCache[k]){ const set=new Set(), add=o=>(o.sc||[]).forEach(x=>set.add(x));
+    for(const e of M.edges) if(M.nodes[e.a].kingdom==k) e.o.forEach(add);
+    for(const m of M.moons) if(m.kingdom==k) m.o.forEach(add);
+    scenCache[k]=[...set].sort((a,b)=>a-b); }
+  return scenCache[k];
+}
+/* 1,2,3,5 -> "1–3, 5" */
+function scenRanges(list){
+  const out=[]; for(const n of list){ const last=out[out.length-1]; if(last&&n==last[1]+1) last[1]=n; else out.push([n,n]); }
+  return out.map(([a,b])=>a==b?a:a+(b==a+1?", ":"\u2013")+b).join(", ");
+}
+/* only shown when a method does not work in every scenario */
+const scenTag=(list,k)=>list&&list.length&&list.length<scenariosOf(k).length?`<span class="scen">Scenario ${scenRanges([...list].sort((a,b)=>a-b))}</span>`:"";
+const firstScen=o=>o.sc&&o.sc.length?Math.min(...o.sc):1;
+const byScen=(a,b)=>firstScen(a)-firstScen(b)||a.d-b.d;
+/* which scenarios of the target kingdom a whole route works in */
+function routeScen(a,k,ctx){
+  const all=scenariosOf(k), have=new Set(a.atoms); if(OLV.THROWS.some(t=>have.has(t))) have.add("AnyThrow");
+  let live=all, first=0, blocked=false;
+  for(const s of a.steps){
+    const from=M.nodes[s.from]; if(!from||from.kingdom!=k) continue;
+    const moon=s.to=="goal"?targetMoon():null;
+    const opts=moon?moon.o:(G.adj[s.from]||[]).filter(x=>x.to==s.to).flatMap(x=>x.e.o);
+    const ok=opts.filter(o=>o.d<=a.d&&OLV.atomsOf(M,o,ctx).every(x=>x[0]=="@"||have.has(x)));
+    if(!ok.length||ok.some(o=>!o.sc)) continue;
+    const here=new Set(ok.flatMap(o=>o.sc));
+    first=Math.max(first,Math.min(...here));
+    live=live.filter(n=>here.has(n)); if(!live.length) blocked=true;
+  }
+  a.sc=blocked?[]:live; a.first=(blocked?first:live[0])||1; a.change=blocked;
+}
+/* scenario numbers that open exactly the same paths only need searching once */
+function scenPasses(k){
+  const opts=[...M.edges.filter(e=>M.nodes[e.a].kingdom==k).flatMap(e=>e.o),...M.moons.filter(m=>m.kingdom==k).flatMap(m=>m.o)].filter(o=>o.sc);
+  const seen=new Map(); for(const n of scenariosOf(k)){ const key=opts.map(o=>o.sc.includes(n)?1:0).join(""); if(!seen.has(key)) seen.set(key,n); }
+  return [...seen.values()];
+}
+
 /* atoms that move to a "Besides" line when every method needs them */
 const isCommon=a=>a=="GroundPound"||a=="Scarecrow"||a=="NpcTalk"||a=="Notes"||a=="PSwitch"||a=="Pipe2D"||a.startsWith("KingdomAccess_");
 const commonOf=lists=>lists.length?lists[0].filter(a=>isCommon(a)&&lists.every(l=>l.includes(a))&&!lists.every(l=>l.some(x=>builtOn(x).includes(a)))):[];
 const besidesLine=c=>c.length?`<div class="besides"><b>Besides</b>${chips(c)}</div>`:"";
 const rest=(atoms,common)=>{ const r=atoms.filter(a=>!common.includes(a)); return common.length&&!r.length?'<div class="note">Nothing else</div>':chips(r); };
 const tierHead=d=>`<h3 class="${OLV.DIFF[d]}">${OLV.DIFF[d]}</h3>`;
-const OR='<div class="or"><span>or</span></div>';
-const methodHead=(n,d,extra="")=>`<div class="mhead"><b>Method ${n}</b><em>${OLV.DIFF[d]}</em>${extra}</div>`;
-/* leanest options at each logic level, so an easy method is not hidden by a harder one that needs less */
+const methodHead=(n,d,extra="")=>`<div class="mhead"><b>${n}</b><em>${OLV.DIFF[d]}</em>${extra}</div>`;
+/* leanest options at each scenario and logic level, so an early or easy method is not hidden by a later or harder one that needs less */
 function tiered(start,ctx){
-  const kept=[]; let truncated=false;
-  for(let d=0;d<=ctx.maxDiff;d++){
-    const n=OLV.needs(G,start,S.to,{...ctx,maxDiff:d},12); truncated=truncated||n.truncated;
-    for(const a of n.alts){
-      const have=new Set(a.atoms); if(OLV.THROWS.some(t=>have.has(t))) have.add("AnyThrow");
-      if(!kept.some(k=>k.atoms.every(x=>have.has(x)))) kept.push(a);
+  let truncated=false;
+  const k=ctx.scenKingdom;
+  const search=scen=>{ const found=[];
+    for(let d=0;d<=ctx.maxDiff;d++){
+      const n=OLV.needs(G,start,S.to,{...ctx,scen,maxDiff:d},12); truncated=truncated||n.truncated;
+      for(const a of n.alts) found.push(a);
     }
-  }
-  kept.sort((a,b)=>a.d-b.d||a.atoms.length-b.atoms.length||a.steps.length-b.steps.length);
+    return found; };
+  const lean=list=>{ const kept=[]; for(const a of list){
+      const have=new Set(a.atoms); if(OLV.THROWS.some(t=>have.has(t))) have.add("AnyThrow");
+      if(!kept.some(x=>x.atoms.every(t=>have.has(t)))) kept.push(a); }
+    return kept; };
+  const any=search(ctx.scen); any.forEach(a=>routeScen(a,k,ctx));
+  /* earlier scenarios only need their own search when something found above has to wait for a later one */
+  const last=ctx.scen?0:Math.max(0,...lean(any).map(a=>a.first));
+  const early=scenPasses(k).filter(n=>n<last).flatMap(search); early.forEach(a=>routeScen(a,k,ctx));
+  const kept=lean([...early,...any]);
+  kept.sort(routeOrder);
   return {alts:kept,truncated};
 }
+const routeOrder=(a,b)=>a.first-b.first||a.d-b.d||(a.miss?a.miss.length-b.miss.length:0)||a.atoms.length-b.atoms.length||a.steps.length-b.steps.length;
 function renderRoutes(head,keepView){
   S.head=head;
   const alts=S.result.alts, common=commonOf(alts.map(a=>a.atoms));
@@ -1125,7 +1185,8 @@ function renderRoutes(head,keepView){
     const shown=[]; let carry=[];
     a.steps.forEach((s,j)=>{ if(hidden(s.to)) carry.push(...s.atoms); else{ shown.push({...s,j,atoms:[...new Set([...carry,...s.atoms])]}); carry=[]; } });
     const steps=open?`<ol>${shown.map(s=>`<li data-step="${s.j}">${esc(s.k=="moon"?"Collect: "+nodeName(S.to):s.k=="exit"?"Leave to "+nodeName(s.to):s.k=="door"?"Enter "+stageName((M.nodes[s.to]||{}).stage):nodeName(s.to))}${s.atoms.length?chips(s.atoms):""}</li>`).join("")}</ol>`:"";
-    return `${i?OR:""}<div class="card method ${OLV.DIFF[a.d]} ${i==S.sel?"sel":""}" data-alt="${i}">${methodHead(i+1,a.d,`<small>${open?"&#9662;":"&#9656;"} ${shown.length} steps</small>${moon?videoChip(routeVideos(moon,a.steps),moon):""}`)}<div class="mbody">${rest(a.atoms,common)}${a.miss&&a.miss.length?`<small>Missing</small>${chips(a.miss,"miss")}`:""}${steps}</div></div>`;
+    const scen=a.change?`<span class="scen">Scenario changes on the way</span>`:scenTag(a.sc,kingdomOf(S.to));
+    return `<div class="card method ${OLV.DIFF[a.d]} ${i==S.sel?"sel":""}" data-alt="${i}">${methodHead(i+1,a.d,`${scen}<small>${open?"&#9662;":"&#9656;"} ${shown.length} steps</small>${moon?videoChip(routeVideos(moon,a.steps),moon):""}`)}<div class="mbody">${rest(a.atoms,common)}${a.miss&&a.miss.length?`<small>Missing</small>${chips(a.miss,"miss")}`:""}${steps}</div></div>`;
   }).join("");
   headVideo();
   if(!keepView){ const st=routeSteps(); if(st.length){ fit(st.flatMap(s=>[s.from,s.to])); } }
@@ -1139,9 +1200,12 @@ function intro(){ return `<h2 class="khead"><span>${esc(S.kingdom)}</span><span>
 function showNode(){
   const id=S.node; if(!id){ return S.result?renderRoutes(S.head):solve(); }
   const atoms=o=>[...o.t,...(o.n||[]).map(n=>"@"+n),...(o.death?["RequiresDeath"]:[]),...(o.hp?["MinHp"+o.hp]:[])];
-  const opts=(list,moon)=>{ const common=commonOf(list.map(atoms)); return besidesLine(common)+[...list].sort((a,b)=>a.d-b.d).map((o,i)=>`${i?OR:""}<div class="method ${OLV.DIFF[o.d]}">${methodHead(i+1,o.d,moon?videoChip(methodVideos(moon,o),moon).replace('class="vid"','class="vid" style="margin-left:auto"'):"")}<div class="mbody">${rest(atoms(o),common)}</div></div>`).join(""); };
+  const k=M.nodes[id].kingdom;
+  const opts=(list,moon)=>{ const common=commonOf(list.map(atoms)); return besidesLine(common)+[...list].sort(byScen).map(o=>{ const extra=scenTag(o.sc,k)+(moon?videoChip(methodVideos(moon,o),moon):"");
+    return `<div class="method ${OLV.DIFF[o.d]}">${o.d||extra?`<div class="mhead">${o.d?`<em>${OLV.DIFF[o.d]}</em>`:""}${extra}</div>`:""}<div class="mbody">${rest(atoms(o),common)}</div></div>`; }).join(""); };
   const moons=(G.moonsAt[id]||[]).map(m=>`<div class="card" data-moon="${esc(m.id)}">${esc(m.name)}${m.o.some(o=>methodVideos(m,o).length)?"":videoChip(videosFor(m),m)}${m.o.length?opts(m.o,m):"<small>No route yet</small>"}</div>`).join("");
-  const ways=(G.adj[id]||[]).filter(x=>M.nodes[x.to]&&!hidden(x.to)).map(x=>`<div class="card" data-node="${esc(x.to)}">&rarr; ${esc(nodeName(x.to))}<small>${esc(where(x.to))}</small>${opts(x.e.o)}</div>`).join("");
+  const soonest=x=>Math.min(...x.e.o.map(firstScen));
+  const ways=(G.adj[id]||[]).filter(x=>M.nodes[x.to]&&!hidden(x.to)).sort((a,b)=>soonest(a)-soonest(b)).map(x=>`<div class="card" data-node="${esc(x.to)}">&rarr; ${esc(nodeName(x.to))}<small>${esc(where(x.to))}</small>${opts(x.e.o)}</div>`).join("");
   $("#out").innerHTML=`<h2>${esc(nodeName(id))}</h2><div class="note">${esc(where(id))}</div><div class="row"><button data-from="${esc(id)}">Start here</button><button data-to="${esc(id)}">Go here</button></div>
     ${moons?"<h2>Moons here</h2>"+moons:""}<h2>Ways out</h2>${ways||'<div class="note">None.</div>'}`;
   if(innerWidth<=860) tab("results");
