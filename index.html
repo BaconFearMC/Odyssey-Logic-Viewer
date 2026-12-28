@@ -265,6 +265,77 @@ body:not(.names) #right .chip:not(.text) .nm{display:none}
 #right .card.method.far:hover,#right .card.method.far.sel{opacity:.8}
 #right .card.method.far .chip:not(.text) img{width:36px;height:36px}
 #right .card.method.far .chip:not(.text) .ci i img{width:16px;height:16px}
+/* ---- wider panels, pinned top and bottom so they stay put between kingdoms ---- */
+#top{left:6px;right:6px;top:6px;padding:4px 10px}
+#kingdoms img{width:38px;height:38px}
+.scroll{scrollbar-gutter:stable}
+#left{left:6px;top:78px;width:380px}
+body.kit #left{width:600px}
+#right{right:6px;top:78px;width:min(580px,44vw);max-height:calc(100% - 84px)}
+@media (min-width:861px){
+  body.focus{--w:clamp(460px,46vw,760px)}
+  body.focus.kit{--w:clamp(600px,48vw,940px)}
+  body.focus.answer{--w:clamp(440px,36vw,640px)}
+  body.focus.answer.kit{--w:clamp(560px,48vw,940px)}
+  body.focus #left{top:78px;bottom:auto;margin:0;height:auto;max-height:calc(100% - 134px)}
+  body.focus.answer #left{left:6px;bottom:56px;height:auto;max-height:none}
+  body.focus.answer #right{left:calc(var(--w) + 14px);right:6px;width:auto;top:78px;bottom:56px;margin:0;height:auto;max-height:none}
+  body.focus #left .scroll{padding:16px}
+}
+@media (max-width:860px){
+  #top{top:6px}
+  #kingdoms img{width:30px;height:30px}
+  #left,body.kit #left{left:6px;top:auto;width:auto}
+  #right{right:6px;top:auto;width:auto;max-height:55vh}
+}
+/* ---- methods: a ruled list, one row each ---- */
+#right h3{margin:10px 0 0;padding:3px 8px;background:var(--casual);color:#141517;text-shadow:none;font-size:13px;text-transform:capitalize}
+#right h3.advanced{background:var(--advanced)}#right h3.expert{background:var(--expert)}#right h3.glitched{background:var(--glitched)}
+#right h3.closehead,#right h3.farhead{background:none;color:var(--text);border-bottom:2px solid currentColor;padding-left:0}
+#right .card.method,#right .method{display:grid;grid-template-columns:22px minmax(0,1fr) auto;column-gap:8px;align-content:start;margin:0;padding:4px 6px;border:0;border-bottom:1px solid rgba(255,255,255,.14);background:rgba(20,21,23,.5);clip-path:none}
+#right .card.method:hover{background:rgba(60,61,66,.65)}
+#right .card.method.sel{background:rgba(74,67,37,.75);box-shadow:inset 0 0 0 2px var(--gold)}
+#right .method>.mhead,#right .method.advanced>.mhead,#right .method.expert>.mhead,#right .method.glitched>.mhead{display:contents}
+#right .mhead b{grid-area:1/1;align-self:center;font-size:16px;color:var(--casual)}
+#right .advanced .mhead b{color:var(--advanced)}#right .expert .mhead b{color:var(--expert)}#right .glitched .mhead b{color:var(--glitched)}
+#right .method>.mbody{grid-column:2;grid-row:1;padding:0;min-width:0}
+#right .mhead small{grid-area:1/3;align-self:center;margin:0;justify-self:end}
+#right .mhead .vid{grid-area:2/3;justify-self:end;margin:0}
+#right .mhead .count{grid-area:2/2;color:var(--dim)}
+#right .mhead .scen{grid-area:3/2;justify-self:start;border:0;padding:0;text-transform:none;font-size:11px}
+#right .method .chips{margin:0;gap:4px 8px}
+#right .chip:not(.text) img{width:64px;height:64px}
+#right .chip:not(.text) .ci i img{width:26px;height:26px}
+#right .card.method.far .chip:not(.text) img{width:46px;height:46px}
+#right .besides{background:none;border:0;border-bottom:2px solid var(--gold);padding:2px 0 4px}
+/* with abilities shown, tighten the controls so the captures are on screen */
+@media (min-width:861px){
+  body.focus.kit #left .scroll{padding:10px 14px;font-size:14px}
+  body.focus.kit #left h2{font-size:15px;margin:8px 0 4px}
+  body.focus.kit #left h2:first-child{margin-top:0}
+  body.focus.kit #left .field{display:grid;grid-template-columns:130px minmax(0,1fr);align-items:center;margin-bottom:4px}
+  body.focus.kit #left .field label{font-size:12px;margin:0}
+  body.focus.kit #left input[type=text]{padding:6px 9px;font-size:15px;width:100%}
+  body.focus.kit #left .row>button{padding:3px 8px}
+  body.focus.kit #left #diff button{font-size:14px;padding:2px 3px 6px}
+  body.focus.kit #left .check{margin:3px 0}
+}
+/* abilities mode: tighter controls so all four capture rows are on screen */
+@media (min-width:861px){
+  body.focus.kit #left .scroll{padding:8px 14px;font-size:15px}
+  body.focus.kit #left h2{font-size:16px;margin:8px 0 4px}
+  body.focus.kit #left h2:first-child{margin-top:0}
+  body.focus.kit #left .field{margin-bottom:4px}
+  body.focus.kit #left .field label{font-size:12px;margin-bottom:1px}
+  body.focus.kit #left input[type=text]{padding:5px 10px;font-size:15px}
+  body.focus.kit #left .row>button{padding:3px 8px}
+  body.focus.kit #left #diff button{font-size:15px;padding:2px}
+  body.focus.kit #left .check{margin:2px 0}
+}
+@media (min-width:861px){
+  body.focus.kit #left #kitBox h2+.row{width:180px;margin:-24px 0 4px auto}
+  body.focus.kit #left #kitBox h2+.row>button{padding:0 8px;font-size:13px}
+}
 </style>
 </head>
 <body data-tab="" class="focus">
@@ -748,7 +819,7 @@ let morph=null;
 const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
 function pieces(){
   const byPlace=(a,b)=>a.x-b.x||a.y-b.y;
-  const boxes=L.boxes.map(b=>({x:b.x,y:b.y,w:b.w,h:b.h,main:b.main,label:stageName(b.stage),mini:b.mini,
+  const boxes=L.boxes.map(b=>({x:b.x,y:b.y,w:b.w,h:b.h,main:b.main,label:stageName(b.stage),mini:b.mini,story:b.story,sub:b.sub&&{y:b.sub.y,label:stageName(b.sub.stage)},
     c:b.mini?[14,30,92,.85]:b.main?[230,194,0,.045]:b.story?[184,148,0,.17]:[130,16,28,.34], l:b.mini?[64,96,190,.85]:b.main?[230,194,0,.45]:b.story?[196,160,0,.75]:[176,48,60,.7]})).sort((a,b)=>b.main-a.main||byPlace(a,b));
   const arrows=[];
   for(const e of M.edges){ const A=L.pos[e.a],B=L.pos[e.b], usable=e.o.filter(o=>o.d<=S.diff);
@@ -770,7 +841,7 @@ function placeIcon(p){
   const size=Math.max(4,Math.min(11,13*cam.z)), cols=cam.z>.8?1:Math.min(6,p.n), step=size*2.3;
   return {...p,x:x+(p.i%cols-(cols-1)/2)*step,y:y-Math.max(3,Math.min(17,20*cam.z))-size*2-Math.floor(p.i/cols)*step,size:size*2.5};
 }
-const onScreen=p=>({boxes:p.boxes.map(b=>{ const [x,y]=scr([b.x,b.y]); return {...b,x,y,w:b.w*cam.z,h:b.h*cam.z}; }),
+const onScreen=p=>({boxes:p.boxes.map(b=>{ const [x,y]=scr([b.x,b.y]); return {...b,x,y,w:b.w*cam.z,h:b.h*cam.z,z:cam.z,sy:b.sub?b.sub.y*cam.z:null}; }),
   arrows:p.arrows.map(e=>({...e,a:scr(e.a),b:scr(e.b)})),
   icons:Object.fromEntries(Object.entries(p.icons).map(([k,list])=>[k,list.map(placeIcon)]))});
 /* one travelling icon: the kingdom's own picture (no subarea badge), or the plain shape a place normally has */
@@ -802,7 +873,10 @@ function drawMorph(t,opacity){
     const lift=Math.sin(Math.PI*e), x=mix(a.x,b.x,e), y=mix(a.y,b.y,e)-lift*(i%2?40:-40), w=mix(a.w,b.w,e), h=mix(a.h,b.h,e);
     cx.globalAlpha=o; cx.fillStyle=tint(a.c,b.c,e,mix(a.c[3],b.c[3],e)); cx.strokeStyle=tint(a.l,b.l,e,mix(a.l[3],b.l[3],e)); cx.lineWidth=1.5+lift*2;
     cx.fillRect(x,y,w,h); cx.strokeRect(x,y,w,h);
-    const name=e<.5?a:b; cx.globalAlpha=o*Math.abs(2*e-1); cx.fillStyle="#e6c200"; cx.textAlign="left"; cx.font='14px "Fredoka One",sans-serif'; cx.fillText(name.label,x+8,y+20,Math.max(20,w-12)); });
+    const n=e<.5?a:b, z=mix(a.z,b.z,e), room=Math.max(20,w-6); cx.globalAlpha=o*Math.abs(2*e-1);
+    cx.fillStyle=n.mini?"#a9c1ff":n.main||n.story?"#e6c200":"#f08a92"; cx.textAlign="left"; cx.font=`${Math.max(10,Math.min(30,34*z))}px "Fredoka One",sans-serif`;
+    cx.fillText(n.label,x+10*z+2,y+44*z+4,room);
+    if(n.sub){ const sy=y+h*(n.sy/n.h); cx.beginPath(); cx.moveTo(x,sy); cx.lineTo(x+w,sy); cx.stroke(); cx.fillText(n.sub.label,x+10*z+2,sy+44*z+4,room); } });
   each(from.arrows,to.arrows,(a,b,e,u,o,i)=>{
     const swing=Math.sin(Math.PI*e)*(i%2?70:-70), p=(q,r)=>[mix(q[0],r[0],e)+swing*.6,mix(q[1],r[1],e)+swing];
     cx.globalAlpha=o*.4; const color=tint(a.c,b.c,e,1); line(p(a.a,b.a),p(a.b,b.b),color,1.4+Math.sin(Math.PI*e),null,true); });
@@ -814,7 +888,7 @@ function drawMorph(t,opacity){
 }
 function morphFrame(now){
   if(!morph.to) morph.to=pieces(); /* read here, after the new page has been solved and framed */
-  const t=Math.max(0,Math.min(1,(now-morph.t0)/1400)), settle=Math.max(0,(t-.8)/.2), d=devicePixelRatio||1;
+  const t=Math.max(0,Math.min(1,(now-morph.t0)/1400)), settle=Math.max(0,(t-.85)/.15), d=devicePixelRatio||1;
   let real=null; if(settle>0){ paint(); real=snap(); }
   queued=false; cx.setTransform(1,0,0,1,0,0); cx.clearRect(0,0,cv.width,cv.height);
   if(real){ cx.globalAlpha=settle; cx.drawImage(real,0,0); cx.globalAlpha=1; }
@@ -988,7 +1062,7 @@ function paint(){
 /* space left free by the panels */
 function frame(){ const wide=innerWidth>860, ui=!document.body.classList.contains("hide-ui");
   if(!ui||(wide&&document.body.classList.contains("focus"))) return [0,0,innerWidth,innerHeight];
-  const left=document.body.classList.contains("kit")?475:325;
+  const left=($("#left").offsetWidth||380)+20;
   return wide?[left,70,Math.max(200,innerWidth-left-($("#right").offsetWidth||290)-25),innerHeight-130]:[0,100,innerWidth,innerHeight-(document.body.dataset.tab?innerHeight*.46+160:160)]; }
 function fit(ids){
   const pts=(ids||[]).map(i=>L.pos[i]).filter(Boolean);
@@ -1374,9 +1448,11 @@ function buildKit(){
   const rows=ABIL_ROWS.map(r=>r.filter(t=>t=="AnyThrow"||M.tokens[t]));
   const placed=new Set(rows.flat()); rows[3].push(...abilities.filter(t=>!placed.has(t)).sort(byName));
   for(const r of rows) r.forEach((t,i)=>{ const el=tokButton(t,label(t)); if(!i) el.style.gridColumnStart=1; $("#abil").appendChild(el); });
-  for(const t of all.filter(t=>M.tokens[t].type=="capture"&&!M.tokens[t].always).sort(byName)) $("#caps").appendChild(tokButton(t,label(t)));
+  for(const t of all.filter(t=>M.tokens[t].type=="capture"&&!M.tokens[t].always).sort((a,b)=>capRank(a)-capRank(b))) $("#caps").appendChild(tokButton(t,label(t)));
   syncKit();
 }
+const CAP_ORDER="Frog ElectricWire KuriboWing Wanwan WanwanBig BreedaWanwan TRex Fukankun Killer Megane Cactus Kuribo BossKnuckleHand BazookaElectric Kakku JugemFishing Fastener Pukupuku GotogotonLake PackunPoison Senobi FireBros Tank Gamane Tree RockForest FukuwaraiFacePartsKuribo Imomu Guidepost Manhole Car Radicon Byugo Yukimaru PukupukuSnow Hosui Bubble HackFork HammerBros CarryMeat PackunFire Tsukkun Statue StatueKoopa KaronWing KillerMagnum Bull Koopa AnagramAlphabetCharacter GotogotonCity FukuwaraiFacePartsMario Yoshi".split(" ");
+const capRank=t=>{ const i=CAP_ORDER.indexOf(t); return i<0?CAP_ORDER.length:i; };
 const LOW_GRAVITY=["Moon Kingdom","Dark Side","Darker Side"];
 function syncKit(){
   document.querySelectorAll(".ic").forEach(b=>{
