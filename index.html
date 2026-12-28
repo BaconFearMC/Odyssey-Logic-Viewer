@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" type="image/png" href="icon/AbilityBackflip.png">
+<link rel="icon" type="image/png" href="icon/AbilityDownThrow.png">
 <title>Power Moon Logic Graph</title>
 <style>
 /* Fredoka One (SIL Open Font License) */
@@ -343,7 +343,7 @@ body.kit #left{width:600px}
 .drop .dot{width:15px;height:15px;border:2px solid #111;background:#d6d8de;border-radius:50%}
 .drop .dot.start{background:#ff4d5e}.drop .dot.door{background:#e0a94a;border-radius:0}.drop .dot.event{background:#b494f0}
 .drop .dot.cp{background:#e6c200;border-radius:0;transform:rotate(45deg)}
-.drop em{font-style:normal}.drop em.entrance{color:var(--casual)}.drop em.exit{color:#ff9aa4}
+.drop em{font-style:normal}.drop em.entrance{color:var(--casual)}.drop em.exit{color:#ff9aa4}.drop em.door{color:var(--gold)}
 @media (min-width:861px){
   body.focus.kit #left h2:has(+.row #modeNeeds){margin:6px 0 0}
   body.focus.kit #left .row:has(#modeNeeds){width:calc(100% - 160px);margin:-21px 0 0 auto}
@@ -480,6 +480,12 @@ function buildModel(saves, csv){
     if(!fixedStages.has(n.stage) || n.type!="stage_change" || !n.ent || n.ent.startsWith("Picture")) continue;
     for(const c in nodes){ const m=nodes[c]; if(m.stage==n.stage && m.type=="substage_entrance" && m.ent==n.ent && n.obj && m.obj==n.obj){ canon[id]=c; break; } }
   }
+  /* one-door rooms: the same door goes in and comes out, so there is no separate overworld exit */
+  const deadEnd=l=>l.home_entrance_in==l.home_entrance_out&&l.sub_entrance_in==l.sub_entrance_out;
+  for(const l of parseCSV(csv.entrances)){ if(!deadEnd(l)) continue;
+    canon[l.home_out_node_id]=l.home_in_node_id;
+    for(const id of [l.home_in_node_id,l.sub_near_node_id,l.sub_far_node_id]) if(nodes[id]) nodes[id].dead=1; }
+  for(const m of rawMoons) m.from_node_id=canon[m.from_node_id]||m.from_node_id;
   for(const e of rawEdges){ e.from_node_id=canon[e.from_node_id]||e.from_node_id; e.to_node_id=canon[e.to_node_id]||e.to_node_id; }
   for(const [st,ch,dst] of FIXED) rawEdges.push({from_node_id:`${st}::stage_change::${ch}::raw`, to_node_id:`${dst}::start`, requirement_expr:"free", difficulty:"casual", edge_type:"fixed"});
 
@@ -505,7 +511,7 @@ function buildModel(saves, csv){
     const hin=l.home_in_node_id, hout=l.home_out_node_id, near=l.sub_near_node_id, far=l.sub_far_node_id;
     if(!alias && usable(hin)) door(hin, near, "door");
     if(!alias && !ice && l.home_entrance_out && l.home_entrance_out!=l.home_entrance_in) door(hout, far, "door");
-    door(near, hin, "exit"); door(far, hout, "exit");
+    door(near, hin, "exit"); door(far, deadEnd(l)?hin:hout, "exit");
   }
   /* warp paintings */
   for(const p of parseCSV(csv.paintings)){
@@ -715,14 +721,14 @@ const DOOR_NAME={
   "CityWorldHomeStage::entrance::shop_corect":"Crazy Cap Store Regionals Shop"};
 function nodeName(id){
   const door=DOOR_NAME[id.replace(/::home_(in|out)$/,"")];
-  if(door) return (id.endsWith("::home_in")?"Entrance: ":"Exit: ")+door;
+  if(door) return (M.nodes[id]&&M.nodes[id].dead?"Door: ":id.endsWith("::home_in")?"Entrance: ":"Exit: ")+door;
   if(id.startsWith("moon:")) return G.moonById[id.slice(5)].name;
   if(id=="goal") return S.to?nodeName(S.to):"Moon";
   const n=M.nodes[id]; if(!n) return id.startsWith("hub:")?"walk across the area":id;
   if(n.type=="home_entrance"){
     const out=id.endsWith("::home_out"), to=doorTo[id]?M.nodes[doorTo[id]].stage:exitFrom[id];
-    return (out?"Exit: ":"Entrance: ")+(to?stageName(to):n.ent); }
-  if(n.type=="substage_entrance") return (id.endsWith("sub_far")?"Exit: ":"Entrance: ")+stageName(n.stage)+" (inside)";
+    return (n.dead?"Door: ":out?"Exit: ":"Entrance: ")+(to?stageName(to):n.ent); }
+  if(n.type=="substage_entrance") return (n.dead?(id.endsWith("sub_far")?"Far end: ":"Door: "):id.endsWith("sub_far")?"Exit: ":"Entrance: ")+stageName(n.stage)+" (inside)";
   if(n.type=="stage_start") return stageName(n.stage)+" start";
   return n.name.replace(/^Stage Change /,"Loading zone ");
 }
@@ -1091,7 +1097,7 @@ function paint(){
     const ic=doorIcon(id); if(ic){ cx.save(); cx.shadowColor="rgba(0,0,0,.85)"; cx.shadowBlur=size*.14*d; cx.shadowOffsetY=size*.08*d; drawIcon(ic,x,y,size*.68); cx.restore(); }
     if(moons.length&&cam.z>.14&&!$("#allMoons").checked){ cx.fillStyle="#1b1c1f"; cx.strokeStyle="#e6c200"; cx.lineWidth=1.5; cx.beginPath(); cx.arc(x+r,y-r,Math.max(6,r*.65),0,7); cx.fill(); cx.stroke();
       cx.fillStyle="#e6c200"; cx.textAlign="center"; cx.font=`${Math.max(8,r*.8)}px "Fredoka One",sans-serif`; cx.fillText(moons.length,x+r,y-r+Math.max(3,r*.28)); }
-    const toDeep=S.kingdom=="Wooded Kingdom"&&n.type=="home_entrance"&&nodeName(id).startsWith("Entrance: Deep Woods");
+    const toDeep=S.kingdom=="Wooded Kingdom"&&n.type=="home_entrance"&&/^(Entrance|Door): Deep Woods/.test(nodeName(id));
     if(toDeep){ cx.strokeStyle="#f08a92"; cx.lineWidth=3; cx.strokeRect(x-r*1.5,y-r*1.5,r*3,r*3); }
     if(cam.z>.42||lit||toDeep){ const t=toDeep&&cam.z<=.42?"Deep Woods":nodeName(id); cx.textAlign="center"; cx.font=`${lit?13:11.5}px "Fredoka One",sans-serif`; cx.lineWidth=4; cx.strokeStyle="rgba(10,10,12,.9)"; cx.strokeText(t,x,y+r+14); cx.fillStyle=lit?"#fff":"#dcdcdc"; cx.fillText(t,x,y+r+14); }
     if(id==S.from){ cx.fillStyle="#4fd68a"; cx.textAlign="center"; cx.font='13px "Fredoka One",sans-serif'; cx.fillText("FROM",x,y-r-10); }
@@ -1451,7 +1457,7 @@ function search(input,which){
   input.closest(".scroll").addEventListener("scroll",place);
   const run=all=>{
     const q=all===true?"":input.value.trim().toLowerCase(), hit=s=>s.toLowerCase().includes(q);
-    const item=(id,name,sub,icon)=>{ const x=name.match(/^(Entrance|Exit): (.*)$/);
+    const item=(id,name,sub,icon)=>{ const x=name.match(/^(Entrance|Exit|Door|Far end): (.*)$/);
       return `<div data-id="${esc(id)}">${icon}<span>${x?`<em class="${x[1].toLowerCase()}">${x[1]}</em> ${esc(x[2])}`:esc(name)}<small>${esc(sub)}</small></span></div>`; };
     const moons=which=="to"?M.moons.filter(m=>pageOf(m)==S.kingdom&&hit(m.name)).map(m=>item("moon:"+m.id,m.name,stageName(m.stage),menuMoon(m))):[];
     const spots=places(S.kingdom).filter(id=>hit(nodeName(id)+" "+where(id))).map(id=>{ const z=zoneSide(id); return item(id,nodeName(id),z?z.text:where(id),menuIcon(id)+(z?z.icon:"")); });
