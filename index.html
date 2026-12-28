@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" type="image/png" href="icon/AbilitySideFlip.png">
+<link rel="icon" type="image/png" href="icon/AbilityDownThrow.png">
 <title>Power Moon Logic Graph</title>
 <style>
 /* Fredoka One (SIL Open Font License) */
@@ -348,6 +348,17 @@ body.kit #left{width:600px}
   body.focus.kit #left h2:has(+.row #modeNeeds){margin:6px 0 0}
   body.focus.kit #left .row:has(#modeNeeds){width:calc(100% - 160px);margin:-21px 0 0 auto}
 }
+.book{position:fixed;z-index:8;perspective:1800px;pointer-events:none;--book:var(--casual)}
+.book[data-level=advanced]{--book:var(--advanced)}.book[data-level=expert]{--book:var(--expert)}.book[data-level=glitched]{--book:var(--glitched)}
+.book .page{position:absolute!important;inset:0!important;width:auto!important;height:auto!important;max-height:none!important;margin:0!important;display:flex!important;background:var(--bg);animation:none}
+.book .cover{position:absolute;inset:0;transform-origin:left center;transform-style:preserve-3d}
+.book .front,.book .inside{position:absolute;inset:0;backface-visibility:hidden;border-radius:4px 14px 14px 4px}
+.book .front{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:30px;text-align:center;color:#141517;text-shadow:none;background:linear-gradient(90deg,rgba(0,0,0,.4) 0 26px,rgba(255,255,255,.25) 26px 30px,transparent 30px),var(--book);box-shadow:inset -10px 0 0 #efe6cc,inset 0 0 0 3px rgba(0,0,0,.35),0 14px 40px rgba(0,0,0,.6)}
+.book .front b{font-weight:400;font-size:44px}.book .front span{font-size:22px;text-transform:capitalize}.book .front small{color:#141517;font-size:18px}
+.book .front .chips{justify-content:center;gap:10px;padding:10px 16px;background:rgba(20,21,23,.82);border-radius:10px;color:var(--text)}
+.book .front .chip{background:none;border:0;padding:0}.book .front .chip img{width:64px;height:64px}.book .front .chip .nm,.book .front .chip .ci i{display:none}
+.book .front .chip.text .nm{display:inline}
+.book .inside{transform:rotateY(180deg);background:#efe6cc}
 </style>
 </head>
 <body data-tab="" class="focus">
@@ -1499,6 +1510,48 @@ function setTok(t,on){
   else{ S.kit.delete(t); for(const x of [...S.kit]) if(M.tokens[x]&&M.tokens[x].pre==t) setTok(x,false); }
 }
 const kingdomIcon=k=>realKingdom(k).toLowerCase().replace(/ kingdom|[^a-z]/g,"")+(k.startsWith("Dark ")||k.startsWith("Darker")?"access":"kingdomaccess");
+/* ---- the method book ---- */
+let book=null;
+function dropBook(){ if(book){ book.remove(); book=null; } $("#right").style.visibility=""; }
+function makeBook(rect,cover){
+  dropBook();
+  const b=document.createElement("div"); b.className="book"; b.setAttribute("aria-hidden","true");
+  Object.assign(b.style,{left:rect.left+"px",top:rect.top+"px",width:rect.width+"px",height:rect.height+"px"});
+  b.innerHTML=`<div class="cover"><div class="front">${cover}</div><div class="inside"></div></div>`;
+  document.body.appendChild(b); return book=b;
+}
+function coverText(card){
+  if(!card) return `<b>${esc(S.kingdom)}</b>`;
+  const level=OLV.DIFF.find(d=>card.classList.contains(d))||"", icons=card.querySelector(".mbody .chips");
+  return `<b>Method ${esc(card.querySelector(".mhead b").textContent)}</b><span>${level}</span>${icons?icons.outerHTML:""}<small>${S.to?esc(nodeName(S.to)):""}</small>`;
+}
+const levelOf=card=>card?OLV.DIFF.find(d=>card.classList.contains(d))||"casual":"casual";
+const away=r=>`translateX(${innerWidth-r.left+40}px)`;
+/* the old kingdom's methods shut like a book and leave to the right */
+function closeBook(){
+  const panel=$("#right"), r=panel.getBoundingClientRect(), card=$("#out .method.sel")||$("#out .method");
+  if(calm()||!card||!r.width) return dropBook();
+  const page=panel.cloneNode(true), cols=panel.querySelector(".cols"), top=$("#out").scrollTop;
+  const grid=cols&&getComputedStyle(cols);
+  const b=makeBook(r,coverText(card)); b.dataset.level=levelOf(card);
+  page.classList.add("page");
+  if(grid&&grid.display=="grid") Object.assign(page.querySelector(".cols").style,{display:"grid",gridTemplateColumns:grid.gridTemplateColumns,gap:grid.gap,alignItems:"start"});
+  b.prepend(page); page.querySelector(".scroll").scrollTop=top;
+  b.firstElementChild.nextElementSibling.animate([{transform:"rotateY(-150deg)",opacity:0},{opacity:1,offset:.25},{transform:"rotateY(0)",opacity:1}],{duration:520,easing:"cubic-bezier(.45,0,.3,1)",fill:"both"});
+  b.animate([{transform:"none"},{transform:away(r)}],{delay:620,duration:480,easing:"cubic-bezier(.5,0,.85,.4)",fill:"both"}).onfinish=()=>{ if(book==b) dropBook(); };
+}
+/* a closed book titled with the method slides in, then opens on its steps */
+function openBook(){
+  const panel=$("#right"), r=panel.getBoundingClientRect(), card=$("#out .method.sel");
+  if(calm()||!card||!r.width) return dropBook();
+  const b=makeBook(r,coverText(card)); b.dataset.level=levelOf(card);
+  panel.style.visibility="hidden";
+  b.animate([{transform:away(r)},{transform:"none"}],{duration:480,easing:"cubic-bezier(.2,.75,.3,1)",fill:"both"}).onfinish=()=>{
+    if(book!=b) return;
+    panel.style.visibility="";
+    b.firstElementChild.animate([{transform:"rotateY(0)",opacity:1},{opacity:1,offset:.6},{transform:"rotateY(-150deg)",opacity:0}],{delay:450,duration:600,easing:"cubic-bezier(.45,0,.3,1)",fill:"both"}).onfinish=()=>{ if(book==b) dropBook(); };
+  };
+}
 function wire(){
   const names=$("#names"); try{ names.checked=localStorage.getItem("olv-names")=="1"; }catch(e){}
   const show=()=>document.body.classList.toggle("names",names.checked); show();
@@ -1506,6 +1559,7 @@ function wire(){
   $("#kingdoms").innerHTML=OLV.KINGDOMS.filter(k=>Object.values(M.nodes).some(n=>n.kingdom==k)).flatMap(k=>k=="Wooded Kingdom"?[k,"Deep Woods"]:[k]).map(k=>`<button data-k="${esc(k)}" title="${esc(k)}" class="${k=="Deep Woods"?"deep":""}" aria-label="${esc(k)}"><img src="${BASE}icon/${kingdomIcon(k)}.png" alt="${esc(k)}"></button>`).join("");
   $("#kingdoms").onclick=e=>{ const b=e.target.closest("[data-k]"); if(!b) return;
     const k=b.dataset.k;
+    if(k!=S.kingdom&&!(S.to&&realKingdom(k)=="Wooded Kingdom"&&realKingdom(S.kingdom)=="Wooded Kingdom")) closeBook();
     /* Wooded and Deep Woods share routes, so flipping between them keeps yours */
     if(S.to&&realKingdom(k)=="Wooded Kingdom"&&realKingdom(S.kingdom)=="Wooded Kingdom"){ setKingdom(k,true); solve(); if(!routeSteps().some(s=>L.pos[s.from])) fit(); }
     else setKingdom(k); };
@@ -1523,7 +1577,7 @@ function wire(){
   try{ $("#allMoons").checked=localStorage.getItem("olv-moons")=="1"; }catch(e){}
   $("#allMoons").onchange=()=>{ try{ localStorage.setItem("olv-moons",$("#allMoons").checked?"1":"0"); }catch(e){} draw(); };
   $("#resetFrom").onclick=()=>{ S.from=null; solve(); };
-  $("#clear").onclick=()=>{ stopFly(); const was={...cam}; S.to=null; S.from=null; solve(); fit(); fly(was); };
+  $("#clear").onclick=()=>{ closeBook(); stopFly(); const was={...cam}; S.to=null; S.from=null; solve(); fit(); fly(was); };
   $("#kitBox").addEventListener("click",e=>{
     const t=e.target.closest("[data-tok]"), all=e.target.closest("[data-set]");
     if(t) setTok(t.dataset.tok,t.getAttribute("aria-pressed")!="true");
@@ -1540,7 +1594,7 @@ function wire(){
     if(x=q("[data-to]")) return choose("to",x.dataset.to);
     if(x=q("[data-moon]")) return choose("to","moon:"+x.dataset.moon);
     if(x=q("[data-node]")){ S.node=x.dataset.node; const k=pageOfId(S.node); if(k!=S.kingdom) setKingdom(k,true); showNode(); fit([S.node]); return; }
-    if(x=q("[data-alt]")){ const i=+x.dataset.alt, same=i==S.sel; S.open=same?!S.open:false; S.sel=i; const at=$("#out").scrollTop; renderRoutes(S.head,same); $("#out").scrollTop=at; }
+    if(x=q("[data-alt]")){ const i=+x.dataset.alt, same=i==S.sel; S.open=same?!S.open:false; S.sel=i; const at=$("#out").scrollTop; renderRoutes(S.head,same); $("#out").scrollTop=at; if(S.open) openBook(); else dropBook(); }
   };
   const toggleExplore=()=>{
     stopFly(); const panels=[$("#left"),$("#right")], before=panels.map(p=>p.getBoundingClientRect()), was={...cam};
@@ -1751,6 +1805,7 @@ load().then(failed=>{
   try{ opt.checked=localStorage.getItem("olv-hitboxes")=="1"; }catch(e){}
   opt.onchange=toggle; toggle();
 })();
+
 
 </script>
 </body>
