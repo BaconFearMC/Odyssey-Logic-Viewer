@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" type="image/png" href="icon/AbilityDownThrow.png">
+<link rel="icon" type="image/png" href="icon/AbilitySideFlip.png">
 <title>Power Moon Logic Graph</title>
 <style>
 /* Fredoka One (SIL Open Font License) */
@@ -336,13 +336,25 @@ body.kit #left{width:600px}
   body.focus.kit #left #kitBox h2+.row{width:180px;margin:-24px 0 4px auto}
   body.focus.kit #left #kitBox h2+.row>button{padding:0 8px;font-size:13px}
 }
+.drop div{display:flex;align-items:center;gap:10px}
+.drop .mi{flex:none;position:relative;width:34px;height:34px;display:flex;align-items:center;justify-content:center}
+.drop .mi img{max-width:100%;max-height:100%;object-fit:contain}
+.drop .mi img.over{position:absolute;inset:0;margin:auto;width:68%;height:68%;filter:drop-shadow(0 1px 2px #000)}
+.drop .dot{width:15px;height:15px;border:2px solid #111;background:#d6d8de;border-radius:50%}
+.drop .dot.start{background:#ff4d5e}.drop .dot.door{background:#e0a94a;border-radius:0}.drop .dot.event{background:#b494f0}
+.drop .dot.cp{background:#e6c200;border-radius:0;transform:rotate(45deg)}
+.drop em{font-style:normal}.drop em.entrance{color:var(--casual)}.drop em.exit{color:#ff9aa4}
+@media (min-width:861px){
+  body.focus.kit #left h2:has(+.row #modeNeeds){margin:6px 0 0}
+  body.focus.kit #left .row:has(#modeNeeds){width:calc(100% - 160px);margin:-21px 0 0 auto}
+}
 </style>
 </head>
 <body data-tab="" class="focus">
 <canvas id="graph" aria-label="Logic graph"></canvas>
 <header class="panel" id="top"><h1>Power Moon Logic Graph</h1><nav id="kingdoms" aria-label="Kingdoms"></nav><button id="cog" aria-label="Settings" title="Settings" aria-expanded="false">&#9881;&#xFE0E;</button></header>
 <div class="panel" id="debug" hidden><h1>Settings</h1>
-  <section><h2>Question</h2><div class="row"><button id="modeNeeds" class="on">What do I need?</button><button id="modeKit">With my abilities</button></div></section>
+  
   <section><h2>Graph</h2><label class="check"><input type="checkbox" id="allMoons">Show all Moons on graph</label></section>
   <section><h2>Runner</h2><label class="check"><input type="checkbox" id="hitboxes">Show runner hitboxes</label></section>
   <section><h2>Extra logic</h2><div class="row" id="diffX"></div></section>
@@ -356,6 +368,7 @@ body.kit #left{width:600px}
   <h2>Hardest logic allowed</h2>
   <div class="row" id="diff"></div>
   <label class="check"><input type="checkbox" id="names">Show move names</label>
+  <h2>Viewing mode</h2><div class="row"><button id="modeNeeds" class="on">What do I need?</button><button id="modeKit">With my abilities</button></div>
   <div id="kitBox">
     <h2>Abilities</h2><div class="row"><button data-set="ab,1">All</button><button data-set="ab,0">None</button></div><div class="icons" id="abil"></div>
     <h2>Captures</h2><div class="row"><button data-set="cap,1">All</button><button data-set="cap,0">None</button></div><div class="icons" id="caps"></div>
@@ -685,19 +698,20 @@ function indexDoors(){ for(const e of M.edges){ if(e.k=="door") doorTo[e.a]=e.b;
 const hidden=id=>M.nodes[id]&&/purples/i.test(M.nodes[id].name); /* purple coin spots, off for now */
 /* loading zones that would otherwise share a label */
 const DOOR_NAME={
-  "SandWorldHomeStage::entrance::bar1":"Crazy Cap Store Entrance",
+  "SandWorldHomeStage::entrance::bar1":"Crazy Cap Store",
   "SandWorldHomeStage::entrance::bar2":"Crazy Cap Store Employee's Only",
   "CityWorldHomeStage::entrance::shop_coin":"Crazy Cap Store Coin Shop",
   "CityWorldHomeStage::entrance::shop_corect":"Crazy Cap Store Regionals Shop"};
 function nodeName(id){
   const door=DOOR_NAME[id.replace(/::home_(in|out)$/,"")];
-  if(door) return id.endsWith("::home_in")?door:"Where "+door+" lets you out";
+  if(door) return (id.endsWith("::home_in")?"Entrance: ":"Exit: ")+door;
   if(id.startsWith("moon:")) return G.moonById[id.slice(5)].name;
   if(id=="goal") return S.to?nodeName(S.to):"Moon";
   const n=M.nodes[id]; if(!n) return id.startsWith("hub:")?"walk across the area":id;
-  const far=id.endsWith("sub_far")?" (far side)":"";
-  if(n.type=="home_entrance") return doorTo[id]?"Door to "+stageName(M.nodes[doorTo[id]].stage)+(M.nodes[doorTo[id]].name&&doorTo[id].endsWith("sub_far")?" (far side)":""):exitFrom[id]?"Where "+stageName(exitFrom[id])+" lets you out":"Door "+n.ent;
-  if(n.type=="substage_entrance") return stageName(n.stage)+" entrance"+far;
+  if(n.type=="home_entrance"){
+    const out=id.endsWith("::home_out"), to=doorTo[id]?M.nodes[doorTo[id]].stage:exitFrom[id];
+    return (out?"Exit: ":"Entrance: ")+(to?stageName(to):n.ent); }
+  if(n.type=="substage_entrance") return (id.endsWith("sub_far")?"Exit: ":"Entrance: ")+stageName(n.stage)+" (inside)";
   if(n.type=="stage_start") return stageName(n.stage)+" start";
   return n.name.replace(/^Stage Change /,"Loading zone ");
 }
@@ -968,6 +982,22 @@ function doorIcon(id){
   return i.complete&&i.naturalWidth?i:null;
 }
 const nodeImg={};
+/* the same pictures the map uses, as HTML for the search menus */
+function menuIcon(id){
+  const n=M.nodes[id], to=doorTo[id];
+  const sub=DOOR_ICON[id.replace(/::home_(in|out)$/,"")]||SUB_ICON[to&&M.nodes[to]?M.nodes[to].stage:exitFrom[id]||(n.type=="substage_entrance"?n.stage:"")];
+  const base=iconName(n), pic=(f,c="")=>`<img class="${c}" src="${BASE}icon/${f}.png" alt="">`;
+  const shape=n.type=="checkpoint"?"cp":n.type=="stage_start"?"start":n.type.endsWith("entrance")?"door":n.type=="state_event"?"event":"place";
+  return `<span class="mi">${base?pic(base):`<span class="dot ${shape}"></span>`}${sub?pic("kingdomsubicons/"+sub,"over"):""}</span>`;
+}
+/* second picture and subtitle for loading zones: a globe in the overworld, a plain door inside a subarea */
+function zoneSide(id){
+  const n=M.nodes[id]; if(n.type!="home_entrance"&&n.type!="substage_entrance") return null;
+  const over=n.type=="home_entrance"&&Object.values(OLV.MAIN).includes(n.stage);
+  return {icon:`<span class="mi"><img src="${BASE}icon/${over?"overworld-globe":"infosubarea"}.png" alt="" onerror="this.remove()"></span>`,
+    text:over?where(id)+" overworld":"Inside "+where(id)};
+}
+function menuMoon(m){ const c=moonSprite(m.kingdom); return `<span class="mi">${c?`<img src="${c.toDataURL()}" alt="">`:""}</span>`; }
 const iconName=n=>n.type=="checkpoint"?"infocheckpoint":n.type.endsWith("entrance")?"infosubarea"
     :n.type=="stage_start"&&n.stage==OLV.MAIN[n.kingdom]?"AbilityJump"
     :/^Stage Change (Come|Go)\b/i.test(n.name)?"AbilityPaintings"
@@ -1050,7 +1080,7 @@ function paint(){
     const ic=doorIcon(id); if(ic){ cx.save(); cx.shadowColor="rgba(0,0,0,.85)"; cx.shadowBlur=size*.14*d; cx.shadowOffsetY=size*.08*d; drawIcon(ic,x,y,size*.68); cx.restore(); }
     if(moons.length&&cam.z>.14&&!$("#allMoons").checked){ cx.fillStyle="#1b1c1f"; cx.strokeStyle="#e6c200"; cx.lineWidth=1.5; cx.beginPath(); cx.arc(x+r,y-r,Math.max(6,r*.65),0,7); cx.fill(); cx.stroke();
       cx.fillStyle="#e6c200"; cx.textAlign="center"; cx.font=`${Math.max(8,r*.8)}px "Fredoka One",sans-serif`; cx.fillText(moons.length,x+r,y-r+Math.max(3,r*.28)); }
-    const toDeep=S.kingdom=="Wooded Kingdom"&&n.type=="home_entrance"&&nodeName(id).startsWith("Door to Deep Woods");
+    const toDeep=S.kingdom=="Wooded Kingdom"&&n.type=="home_entrance"&&nodeName(id).startsWith("Entrance: Deep Woods");
     if(toDeep){ cx.strokeStyle="#f08a92"; cx.lineWidth=3; cx.strokeRect(x-r*1.5,y-r*1.5,r*3,r*3); }
     if(cam.z>.42||lit||toDeep){ const t=toDeep&&cam.z<=.42?"Deep Woods":nodeName(id); cx.textAlign="center"; cx.font=`${lit?13:11.5}px "Fredoka One",sans-serif`; cx.lineWidth=4; cx.strokeStyle="rgba(10,10,12,.9)"; cx.strokeText(t,x,y+r+14); cx.fillStyle=lit?"#fff":"#dcdcdc"; cx.fillText(t,x,y+r+14); }
     if(id==S.from){ cx.fillStyle="#4fd68a"; cx.textAlign="center"; cx.font='13px "Fredoka One",sans-serif'; cx.fillText("FROM",x,y-r-10); }
@@ -1350,7 +1380,7 @@ function renderRoutes(head,keepView){
     const open=i==S.sel&&S.open;
     const shown=[]; let carry=[];
     a.steps.forEach((s,j)=>{ if(hidden(s.to)) carry.push(...s.atoms); else{ shown.push({...s,j,atoms:[...new Set([...carry,...s.atoms])]}); carry=[]; } });
-    const steps=open?`<ol>${shown.map(s=>`<li data-step="${s.j}">${esc(s.k=="moon"?"Collect: "+nodeName(S.to):s.k=="exit"?"Leave to "+nodeName(s.to):s.k=="door"?"Enter "+stageName((M.nodes[s.to]||{}).stage):nodeName(s.to))}${s.atoms.length?chips(s.atoms):""}</li>`).join("")}</ol>`:"";
+    const steps=open?`<ol>${shown.map(s=>`<li data-step="${s.j}">${esc(s.k=="moon"?"Collect: "+nodeName(S.to):s.k=="exit"?"Exit to "+where(s.to):s.k=="door"?"Enter "+stageName((M.nodes[s.to]||{}).stage):nodeName(s.to))}${s.atoms.length?chips(s.atoms):""}</li>`).join("")}</ol>`:"";
     const scen=a.change?`<span class="scen">Scenario changes on the way</span>`:scenTag(a.sc,kingdomOf(S.to));
     return `${gap?gapHead(a,i):levelHead(alts,i)}<div class="card method ${OLV.DIFF[a.d]} ${far(a)?"far":""} ${i==S.sel?"sel":""}" data-alt="${i}">${methodHead(i+1,`${gap?`<span class="count">${OLV.DIFF[a.d]} · missing ${a.miss.length}</span>`:""}${scen}<small>${open?"&#9662;":"&#9656;"} ${shown.length}</small>${moon?videoChip(routeVideos(moon,a.steps),moon):""}`)}<div class="mbody">${gap?`<div class="need">${need(a)}</div>`:rest(a.atoms,common)}${steps}</div></div>`;
   });
@@ -1410,9 +1440,10 @@ function search(input,which){
   input.closest(".scroll").addEventListener("scroll",place);
   const run=all=>{
     const q=all===true?"":input.value.trim().toLowerCase(), hit=s=>s.toLowerCase().includes(q);
-    const item=(id,name,sub)=>`<div data-id="${esc(id)}">${esc(name)}<small>${esc(sub)}</small></div>`;
-    const moons=which=="to"?M.moons.filter(m=>pageOf(m)==S.kingdom&&hit(m.name)).map(m=>item("moon:"+m.id,m.name,stageName(m.stage))):[];
-    const spots=places(S.kingdom).filter(id=>hit(nodeName(id)+" "+where(id))).map(id=>item(id,nodeName(id),where(id)));
+    const item=(id,name,sub,icon)=>{ const x=name.match(/^(Entrance|Exit): (.*)$/);
+      return `<div data-id="${esc(id)}">${icon}<span>${x?`<em class="${x[1].toLowerCase()}">${x[1]}</em> ${esc(x[2])}`:esc(name)}<small>${esc(sub)}</small></span></div>`; };
+    const moons=which=="to"?M.moons.filter(m=>pageOf(m)==S.kingdom&&hit(m.name)).map(m=>item("moon:"+m.id,m.name,stageName(m.stage),menuMoon(m))):[];
+    const spots=places(S.kingdom).filter(id=>hit(nodeName(id)+" "+where(id))).map(id=>{ const z=zoneSide(id); return item(id,nodeName(id),z?z.text:where(id),menuIcon(id)+(z?z.icon:"")); });
     drop.innerHTML=(moons.length?`<b>Moons</b>`+moons.join(""):"")+(spots.length?`<b>Places</b>`+spots.join(""):"");
     drop.style.display=moons.length||spots.length?"block":"none"; if(all===true) drop.scrollTop=0; place();
   };
