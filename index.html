@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" type="image/png" href="icon/AbilityDownThrow.png">
+<link rel="icon" type="image/png" href="icon/AbilityBackflip.png">
 <title>Power Moon Logic Graph</title>
 <style>
 /* Fredoka One (SIL Open Font License) */
@@ -350,8 +350,8 @@ body.kit #left{width:600px}
 }
 .book{position:fixed;z-index:8;perspective:1800px;pointer-events:none;--book:var(--casual)}
 .book[data-level=advanced]{--book:var(--advanced)}.book[data-level=expert]{--book:var(--expert)}.book[data-level=glitched]{--book:var(--glitched)}
-.book .page{position:absolute!important;inset:0!important;width:auto!important;height:auto!important;max-height:none!important;margin:0!important;display:flex!important;background:var(--bg);animation:none}
-.book .cover{position:absolute;inset:0;transform-origin:left center;transform-style:preserve-3d}
+.book .page{z-index:1!important;clip-path:none;position:absolute!important;inset:0!important;width:auto!important;height:auto!important;max-height:none!important;margin:0!important;display:flex!important;background:var(--bg);animation:none}
+.book .cover{z-index:3;position:absolute;inset:0;transform-origin:left center;transform-style:preserve-3d}
 .book .front,.book .inside{position:absolute;inset:0;backface-visibility:hidden;border-radius:4px 14px 14px 4px}
 .book .front{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:30px;text-align:center;color:#141517;text-shadow:none;background:linear-gradient(90deg,rgba(0,0,0,.4) 0 26px,rgba(255,255,255,.25) 26px 30px,transparent 30px),var(--book);box-shadow:inset -10px 0 0 #efe6cc,inset 0 0 0 3px rgba(0,0,0,.35),0 14px 40px rgba(0,0,0,.6)}
 .book .front b{font-weight:400;font-size:44px}.book .front span{font-size:22px;text-transform:capitalize}.book .front small{color:#141517;font-size:18px}
@@ -1141,7 +1141,7 @@ cv.addEventListener("pointermove",e=>{
 const up=e=>{ const had=ptr.delete(e.pointerId); if(had&&e.type=="pointerup"&&moved<8){ const m=moonHits.find(q=>Math.hypot(q[0]-e.clientX,q[1]-e.clientY)<=q[2]); if(m) return choose("to",m[3]); const h=hit(e.clientX,e.clientY); S.node=h; showNode(); draw(); } };
 cv.addEventListener("pointerup",up); cv.addEventListener("pointercancel",up);
 cv.addEventListener("wheel",e=>{ e.preventDefault(); stopFly(); zoom(Math.exp(-e.deltaY*.0015),e.clientX,e.clientY); },{passive:false});
-addEventListener("resize",()=>{ resize(); if(M){ layout(S.kingdom); fit(); } });
+addEventListener("resize",()=>{ dropBook(); resize(); if(M){ layout(S.kingdom); fit(); } });
 
 /* ---- icons ---- */
 const AB_ICON={SingleJump:"AbilityJump",GroundPound:"AbilityGP",GroundPoundJump:"AbilityGPJump",MoonLowGravity:"AbilityMoonGravity",NpcTalk:"AbilityNPCTalking",Pipe2D:"Ability2DPipes",Bike:"AbilityScooter",PSwitch:"AbilityPSwitches",CapFlower:"AbilityCappyFlowers",Scarecrow:"AbilityScarecrows",AnyThrow:"AbilityNeutralThrow"};
@@ -1537,7 +1537,9 @@ function closeBook(){
   page.classList.add("page");
   if(grid&&grid.display=="grid") Object.assign(page.querySelector(".cols").style,{display:"grid",gridTemplateColumns:grid.gridTemplateColumns,gap:grid.gap,alignItems:"start"});
   b.prepend(page); page.querySelector(".scroll").scrollTop=top;
-  b.firstElementChild.nextElementSibling.animate([{transform:"rotateY(-150deg)",opacity:0},{opacity:1,offset:.25},{transform:"rotateY(0)",opacity:1}],{duration:520,easing:"cubic-bezier(.45,0,.3,1)",fill:"both"});
+  const cover=b.querySelector(".cover"), timing={duration:520,easing:"cubic-bezier(.45,0,.3,1)",fill:"both"};
+  cover.animate([{transform:"rotateY(-150deg)"},{transform:"rotateY(0)"}],timing);
+  for(const face of cover.children) face.animate([{opacity:0},{opacity:1,offset:.25},{opacity:1}],timing);
   b.animate([{transform:"none"},{transform:away(r)}],{delay:620,duration:480,easing:"cubic-bezier(.5,0,.85,.4)",fill:"both"}).onfinish=()=>{ if(book==b) dropBook(); };
 }
 /* a closed book titled with the method slides in, then opens on its steps */
@@ -1549,7 +1551,9 @@ function openBook(){
   b.animate([{transform:away(r)},{transform:"none"}],{duration:480,easing:"cubic-bezier(.2,.75,.3,1)",fill:"both"}).onfinish=()=>{
     if(book!=b) return;
     panel.style.visibility="";
-    b.firstElementChild.animate([{transform:"rotateY(0)",opacity:1},{opacity:1,offset:.6},{transform:"rotateY(-150deg)",opacity:0}],{delay:450,duration:600,easing:"cubic-bezier(.45,0,.3,1)",fill:"both"}).onfinish=()=>{ if(book==b) dropBook(); };
+    const cover=b.firstElementChild, timing={delay:450,duration:600,easing:"cubic-bezier(.45,0,.3,1)",fill:"both"};
+    for(const face of cover.children) face.animate([{opacity:1},{opacity:1,offset:.6},{opacity:0}],timing);
+    cover.animate([{transform:"rotateY(0)"},{transform:"rotateY(-150deg)"}],timing).onfinish=()=>{ if(book==b) dropBook(); };
   };
 }
 function wire(){
@@ -1601,6 +1605,11 @@ function wire(){
     const explore=!document.body.classList.toggle("focus");
     if(!explore){ document.body.classList.remove("hide-ui"); $("#hide").textContent="Hide panels"; }
     $("#explore").textContent=explore?"Return":"Explore the graph"; $("#explore").setAttribute("aria-pressed",explore);
+    dropBook();
+    if(!explore){ $("#debug").hidden=true; $("#cog").setAttribute("aria-expanded",false); hover=null;
+      const sel=S.sel, open=S.open; solve(); /* drops any place picked on the graph */
+      if(S.result&&sel<S.result.alts.length){ S.sel=sel; S.open=open; renderRoutes(S.head,true); }
+      $("#left .scroll").scrollTop=0; $("#out").scrollTop=0; }
     const st=routeSteps(); fit(st.length?st.flatMap(x=>[x.from,x.to]):undefined); fly(was);
     sweep("#e6c200",null);
     if(!calm()) panels.forEach((p,i)=>{ const a=before[i], z=p.getBoundingClientRect(); if(!z.width) return;
