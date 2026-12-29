@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" type="image/png" href="icon/AbilityNeutralThrow.png">
+<link rel="icon" type="image/png" href="icon/AbilityDownThrow.png">
 <title>Power Moon Logic Graph</title>
 <style>
 /* Fredoka One (SIL Open Font License) */
@@ -383,6 +383,16 @@ body.kit #left{width:600px}
 #hideLeft details .check{margin:3px 0 3px 14px}
 #scenRow{flex-wrap:wrap;gap:4px;justify-content:flex-start}
 #scenRow button{flex:0 0 auto;min-width:34px;padding:3px 8px}
+.hi img{width:22px;height:22px;object-fit:contain}
+.hi u{position:absolute;top:50%;transform:translateY(-50%);left:0;right:0;text-align:center;text-decoration:none;font-size:8px;background:none;color:var(--gold);text-shadow:0 0 3px #000,0 0 2px #000}
+.hi img[alt="Any Cap Throw"]{width:44px;height:24px;object-fit:cover}
+#hideLeft summary{font-size:12px;padding:2px 0}
+#hideLeft details .check{margin:2px 0;font-size:12px}
+#hideLeft .hgrid{display:flex;flex-wrap:wrap;gap:3px}
+#hideLeft .hgrid .check{position:relative;margin:0;padding:2px;border:1px solid var(--border);border-radius:5px}
+#hideLeft .hgrid input{position:absolute;opacity:0;inset:0;margin:0;width:100%;height:100%;cursor:pointer}
+#hideLeft .hgrid .check:has(:checked){border-color:var(--gold);background:var(--gold-light)}
+#hideLeft .hgrid .check:has(:focus-visible){outline:2px solid var(--gold)}
 </style>
 </head>
 <body data-tab="" class="focus">
@@ -1597,6 +1607,7 @@ function buildHide(){
   const placed=new Set([...groups.flatMap(g=>g[1]),...ABIL_ROWS[3]]); /* the locks have their own toggles */
   groups.push(["Other",Object.keys(M.tokens).filter(t=>M.tokens[t].type=="ability"&&!placed.has(t)&&!M.tokens[t].always&&t!="RequiresDeath")]);
   const box=$("#hideBox"), syncs=[];
+  const pic=t=>`<span class="ci hi">${atomIcon(t)}${t=="AnyThrow"?"<u>ANY</u>":""}</span>`;
   const changed=()=>{ const before=edgeLooks(), was=S.reach&&S.reach.seen; const old=drawnGone; drawnGone=assumed(); syncs.forEach(f=>f()); syncKit();
     const flipped=[...new Set([...old,...drawnGone])].filter(t=>old.has(t)!=drawnGone.has(t));
     /* every toggle on the left tab animates this way, each connection showing the abilities it asked for */
@@ -1609,12 +1620,14 @@ function buildHide(){
     const ts=list.filter(t=>t=="AnyThrow"||t=="RequiresDeath"||M.tokens[t]); if(!ts.length) continue;
     const d=document.createElement("details"), sum=document.createElement("summary"); sum.textContent=name; d.append(sum);
     const [al,all]=check(left?"Hide all":"Hide all "+name,on=>ts.forEach(t=>on?S.hide.add(t):S.hide.delete(t))); d.append(al);
-    for(const t of ts){ const [l,c]=check(t=="AnyThrow"?"Any Cap Throw":atomName(t),on=>on?S.hide.add(t):S.hide.delete(t)); d.append(l); syncs.push(()=>c.checked=S.hide.has(t)); }
+    const grid=document.createElement("div"); if(left) grid.className="hgrid"; d.append(grid);
+    for(const t of ts){ const text=t=="AnyThrow"?"Any Cap Throw":atomName(t), [l,c]=check("",on=>on?S.hide.add(t):S.hide.delete(t));
+      l.title=text; c.setAttribute("aria-label",text); l.insertAdjacentHTML("beforeend",pic(t)+(left?"":`<span>${esc(text)}</span>`)); grid.append(l); syncs.push(()=>c.checked=S.hide.has(t)); }
     syncs.push(()=>{ const n=ts.filter(t=>S.hide.has(t)).length; all.checked=n==ts.length; all.indeterminate=n>0&&n<ts.length; sum.textContent=name+(n?" ("+n+" hidden)":""); });
     (left?$("#hideLeft"):box).append(d);
   }
   for(const [id,ts] of [["#jumpLock",["SingleJump","CapReturnJump"]],["#throwLock",["AnyThrow"]]]){
-    const c=$(id); c.onchange=()=>{ ts.forEach(t=>c.checked?S.hide.add(t):S.hide.delete(t)); changed(); };
+    const c=$(id); c.insertAdjacentHTML("afterend",ts.map(pic).join("")); c.onchange=()=>{ ts.forEach(t=>c.checked?S.hide.add(t):S.hide.delete(t)); changed(); };
     syncs.push(()=>c.checked=ts.every(t=>S.hide.has(t)));
   }
   drawnGone=assumed(); syncs.forEach(f=>f()); lockIcon("SingleJump"); lockIcon("AnyThrow");
