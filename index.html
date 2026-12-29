@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" type="image/png" href="icon/AbilitySpinThrow.png">
+<link rel="icon" type="image/png" href="icon/AbilityDownThrow.png">
 <title>Power Moon Logic Graph</title>
 <style>
 /* Fredoka One (SIL Open Font License) */
@@ -588,7 +588,7 @@ function allowed(M,o,e,ctx,fromNode){
    just to paint back in means using an arrival you have not unlocked. ctx.trips lifts this when there is no other way */
 const detour=(M,from,to,e,ctx)=>e.k=="painting" && !ctx.trips && M.nodes[to].kingdom==ctx.scenKingdom && M.nodes[from].kingdom!=ctx.home;
 function owns(kit,a){
-  if(a=="AnyThrow") return THROWS.some(t=>kit.has(t));
+  if(a=="AnyThrow") return kit.has(a)||THROWS.some(t=>kit.has(t));
   if(a[0]=="@") return true;
   if(a.startsWith("MinHp")) return +a.slice(5)<=3 || kit.has("HealthUp"); /* 3 HP needs no upgrade */
   if(a=="RequiresDeath") return true;
@@ -1516,7 +1516,7 @@ function search(input,which){
   drop.addEventListener("pointerdown",e=>e.preventDefault());
   drop.addEventListener("click",e=>{ const d=e.target.closest("[data-id]"); if(d){ choose(which,d.dataset.id); input.blur(); } });
 }
-function save(){ try{ localStorage.setItem("olv-off",JSON.stringify(Object.keys(M.tokens).filter(t=>!S.kit.has(t)))); }catch(e){} }
+function save(){ try{ localStorage.setItem("olv-off",JSON.stringify([...Object.keys(M.tokens),"AnyThrow"].filter(t=>!S.kit.has(t)))); }catch(e){} }
 /* everything a move is built on, shown as small icons on its corner */
 function builtOn(t){ const out=[]; for(let p=M.tokens[t]&&M.tokens[t].pre;p;p=M.tokens[p]&&M.tokens[p].pre) out.unshift(p); return out; }
 function tokButton(t,name){
@@ -1535,12 +1535,12 @@ const assumed=()=>OLV.closeTokens(M,[...S.hide]);
 const videoKey=v=>{ const gone=new Set([...assumed()].map(t=>vnorm(atomName(t)))); return v.req.filter(r=>!gone.has(r)).sort().join("+"); };
 function buildHide(){
   try{ S.hide=new Set(JSON.parse(localStorage.getItem("olv-hide"))||[]); }catch(e){}
-  const bonus=["HealthUp","Paintings","OdysseyTravel"];
+  const bonus=["HealthUp","Paintings","OdysseyTravel","Wallet"];
   const groups=[["Main",[...ABIL_ROWS[0],...ABIL_ROWS[1]]],["New",ABIL_ROWS[2]],["Jump/Cap Throw Lock",ABIL_ROWS[3]],["Bonus",bonus]];
   const placed=new Set(groups.flatMap(g=>g[1]));
   groups.push(["Other",Object.keys(M.tokens).filter(t=>M.tokens[t].type=="ability"&&!placed.has(t)&&!M.tokens[t].always&&t!="RequiresDeath")]);
   const box=$("#hideBox"), syncs=[];
-  const changed=()=>{ syncs.forEach(f=>f()); try{ localStorage.setItem("olv-hide",JSON.stringify([...S.hide])); }catch(e){}
+  const changed=()=>{ syncs.forEach(f=>f()); syncKit(); try{ localStorage.setItem("olv-hide",JSON.stringify([...S.hide])); }catch(e){}
     const node=S.node; solve(); if(node){ S.node=node; showNode(); } };
   const check=(text,onchange)=>{ const l=document.createElement("label"); l.className="check"; const c=document.createElement("input"); c.type="checkbox"; c.onchange=()=>{ onchange(c.checked); changed(); }; l.append(c," "+text); return [l,c]; };
   for(const [name,list] of groups){
@@ -1557,12 +1557,13 @@ function buildKit(){
   buildHide();
   let off=[]; try{ off=JSON.parse(localStorage.getItem("olv-off"))||[]; }catch(e){}
   for(const [t,k] of Object.entries(M.tokens)) if(["ability","capture"].includes(k.type)&&(!off.includes(t)||(k.always&&t!="CapReturnJump"))) S.kit.add(t);
+  if(!off.includes("AnyThrow")) S.kit.add("AnyThrow");
   const label=t=>t=="AnyThrow"?"Any Cap Throw":atomName(t);
   const all=Object.keys(M.tokens);
   const abilities=[...new Set([...all.filter(t=>M.tokens[t].type=="ability"&&t!="OdysseyTravel"&&(!M.tokens[t].always||t=="CapReturnJump"||t=="SingleJump")),"AnyThrow","RequiresDeath"])];
   const rows=ABIL_ROWS.map(r=>r.filter(t=>t=="AnyThrow"||M.tokens[t]));
   const placed=new Set(rows.flat()); rows[3].push(...abilities.filter(t=>!placed.has(t)).sort(byName));
-  for(const r of rows) r.forEach((t,i)=>{ const el=tokButton(t,label(t)); if(!i) el.style.gridColumnStart=1; $("#abil").appendChild(el); });
+  rows.forEach((r,n)=>r.forEach(t=>{ const el=tokButton(t,label(t)); el.dataset.row=n; $("#abil").appendChild(el); }));
   for(const t of all.filter(t=>M.tokens[t].type=="capture"&&!M.tokens[t].always).sort((a,b)=>capRank(a)-capRank(b))) $("#caps").appendChild(tokButton(t,label(t)));
   syncKit();
 }
@@ -1570,15 +1571,21 @@ const CAP_ORDER="Frog ElectricWire KuriboWing Wanwan WanwanBig BreedaWanwan TRex
 const capRank=t=>{ const i=CAP_ORDER.indexOf(t); return i<0?CAP_ORDER.length:i; };
 const LOW_GRAVITY=["Moon Kingdom","Dark Side","Darker Side"];
 function syncKit(){
+  /* hidden abilities leave the sidebar; each row still starts on a new line with whatever is left of it */
+  const gone=assumed(), begun=new Set();
   document.querySelectorAll(".ic").forEach(b=>{
-    const t=b.dataset.tok, on=t=="RequiresDeath"?$("#death").checked:t=="AnyThrow"?OLV.THROWS.some(x=>S.kit.has(x)):S.kit.has(t);
+    const out=gone.has(b.dataset.tok); b.style.display=out?"none":"";
+    const row=b.dataset.row; if(row===undefined) return;
+    b.style.gridColumnStart=!out&&!begun.has(row)?1:""; if(!out) begun.add(row);
+  });
+  document.querySelectorAll(".ic").forEach(b=>{
+    const t=b.dataset.tok, on=t=="RequiresDeath"?$("#death").checked:S.kit.has(t);
     const na=t=="MoonLowGravity"&&!LOW_GRAVITY.includes(S.kingdom);
     b.disabled=na; b.classList.toggle("na",na); b.classList.toggle("on",on); b.setAttribute("aria-pressed",on); });
 }
 /* switching a move on grants what it builds on; switching it off drops what needs it */
 function setTok(t,on){
   if(t=="RequiresDeath"){ $("#death").checked=on; return; }
-  if(t=="AnyThrow"){ OLV.THROWS.forEach(x=>setTok(x,on)); return; }
   if(on) OLV.closeTokens(M,[t]).forEach(x=>S.kit.add(x));
   else{ S.kit.delete(t); for(const x of [...S.kit]) if(M.tokens[x]&&M.tokens[x].pre==t) setTok(x,false); }
 }
