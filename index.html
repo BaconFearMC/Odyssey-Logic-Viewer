@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" type="image/png" href="icon/AbilityDownThrow.png">
+<link rel="icon" type="image/png" href="icon/AbilitySideflip.png">
 <title>Power Moon Logic Graph</title>
 <style>
 /* Fredoka One (SIL Open Font License) */
@@ -359,6 +359,8 @@ body.kit #left{width:600px}
 .book .front .chip{background:none;border:0;padding:0}.book .front .chip img{width:64px;height:64px}.book .front .chip .nm,.book .front .chip .ci i{display:none}
 .book .front .chip.text .nm{display:inline}
 .book .inside{transform:rotateY(180deg);background:#efe6cc}
+#easier{margin-top:14px}
+#easier summary{cursor:pointer;font-weight:700;padding:8px 0}
 </style>
 </head>
 <body data-tab="" class="focus">
@@ -577,6 +579,9 @@ function allowed(M,o,e,ctx,fromNode){
   if(o.sc && fromNode){ const n=M.nodes[fromNode]; const sc=n&&ctx.scen&&n.kingdom==ctx.scenKingdom?ctx.scen:0; if(sc&&!o.sc.includes(sc)) return false; }
   return true;
 }
+/* a painting into the target kingdom only counts when you start where that painting hangs: flying off to another kingdom
+   just to paint back in means using an arrival you have not unlocked. ctx.trips lifts this when there is no other way */
+const detour=(M,from,to,e,ctx)=>e.k=="painting" && !ctx.trips && M.nodes[to].kingdom==ctx.scenKingdom && M.nodes[from].kingdom!=ctx.home;
 function owns(kit,a){
   if(a=="AnyThrow") return THROWS.some(t=>kit.has(t));
   if(a[0]=="@") return true;
@@ -592,7 +597,7 @@ function reach(G,start,kit,ctx){
   const full=new Set([...kit,...acc,...ctx.events]);
   const visit=u=>{
     for(const {to,e} of G.adj[u]||[]){
-      if(seen.has(to)) continue;
+      if(seen.has(to)||detour(M,u,to,e,ctx)) continue;
       for(const o of e.o){
         if(!allowed(M,o,e,ctx,u)) continue;
         if(!atomsOf(M,o,ctx).every(a=>owns(full,a))) continue;
@@ -647,7 +652,7 @@ function needs(G,start,target,ctx,limit){
       if((done[to]||[]).some(x=>sub(x.m,m))) return;
       push({node:to,m,c:count(m),d:Math.max(L.d,o.d),len:L.len+1,p:L,e,o});
     };
-    for(const {to,e} of G.adj[L.node]||[]) for(const o of e.o) if(allowed(M,o,e,ctx,L.node)) step(to,e,o);
+    for(const {to,e} of G.adj[L.node]||[]) if(!detour(M,L.node,to,e,ctx)) for(const o of e.o) if(allowed(M,o,e,ctx,L.node)) step(to,e,o);
     if(moon && L.node==moon.from) for(const o of moon.o) if(allowed(M,o,null,ctx,moon.from)) step("goal",{k:"moon"},o);
   }
   const alts=found.map(L=>{
@@ -1262,7 +1267,7 @@ const startNode=()=>S.from||OLV.kingdomStart(M,S.to?kingdomOf(S.to):realKingdom(
 function context(){
   const t=Object.keys(M.tokens), target=S.to?kingdomOf(S.to):realKingdom(S.kingdom), ks=[target,kingdomOf(startNode())];
   const events=new Set(t.filter(x=>($("#peace").checked&&x.startsWith("WorldPeace_"))||($("#rock").checked&&x.startsWith("MoonRockActive_"))).concat("ReachedMushroomKingdom"));
-  return {maxDiff:S.diff,death:$("#death").checked,scen:+$("#scen").value||0,scenKingdom:target,events,
+  return {home:kingdomOf(startNode()),maxDiff:S.diff,death:$("#death").checked,scen:+$("#scen").value||0,scenKingdom:target,events,
     access:new Set(t.filter(x=>M.tokens[x].type=="kingdom"&&ks.some(k=>M.tokens[x].name.startsWith(k))))};
 }
 function solve(){
@@ -1290,7 +1295,8 @@ function solve(){
     }
   }
   if(!S.to){ out.innerHTML=intro(); return draw(); }
-  const n=tiered(start,ctx);
+  let n=tiered(start,ctx);
+  if(!n.alts.length) n=tiered(start,{...ctx,trips:true});
   S.result={alts:n.alts};
   let note="";
   if(S.mode=="kit"){
@@ -1299,7 +1305,7 @@ function solve(){
     n.alts.sort(routeOrder);
     S.reach=null; note=`<div class="note" style="color:var(--red)">Red = still needed. Faded = you have it.</div>`;
   }
-  if(!n.alts.length){ out.innerHTML=head+`<div class="note">No route found. Try harder logic.</div>`; headVideo(); return draw(); }
+  if(!n.alts.length){ out.innerHTML=head+`<div class="note">No route found. Try harder logic.</div>`+easierSlot(); wireEasier(); headVideo(); return draw(); }
   renderRoutes(head+note+(n.truncated&&S.mode=="needs"?`<div class="note">Leanest options shown.</div>`:""));
 }
 /* ---- scenarios ---- */
@@ -1384,6 +1390,38 @@ function columnsOf(levels,count){
     .filter(([pair,other])=>pair<=other+2).sort((x,y)=>Math.max(x[0],x[1])-Math.max(y[0],y[1]));
   return merges.length?merges[0][2]:[[a],[b],[c]];
 }
+/* other places in the Moon's kingdom you can arrive at (subarea exits, paintings) that need strictly less than a method above */
+function arrivals(k){
+  const ids=new Set();
+  for(const e of M.edges){ if(e.k=="exit") ids.add(e.b); if(e.k=="painting"){ ids.add(e.b); if(e.two) ids.add(e.a); } }
+  for(const id in M.nodes) if(M.nodes[id].type=="checkpoint") ids.add(id);
+  return [...ids].filter(id=>M.nodes[id]&&M.nodes[id].kingdom==k&&!hidden(id));
+}
+function easier(){
+  const ctx=context(), k=ctx.scenKingdom, start=startNode(), now=S.result.alts, out=[];
+  const within=(a,b)=>a.atoms.every(t=>b.atoms.includes(t)||(t=="AnyThrow"&&OLV.THROWS.some(x=>b.atoms.includes(x))));
+  for(const id of arrivals(k)){
+    if(id==start) continue;
+    const found=OLV.needs(G,id,S.to,{...ctx,home:k},12).alts
+      .filter(a=>!now.some(c=>within(c,a)) && (!now.length||now.some(c=>within(a,c)&&a.d<=c.d)));
+    if(!found.length) continue;
+    found.sort((a,b)=>a.atoms.length-b.atoms.length||a.d-b.d||a.steps.length-b.steps.length);
+    out.push({id,a:found[0]});
+  }
+  return out.sort((x,y)=>x.a.atoms.length-y.a.atoms.length||x.a.d-y.a.d||x.a.steps.length-y.a.steps.length);
+}
+const easierSlot=()=>targetMoon()?`<details id="easier"><summary>See easier methods</summary><div></div></details>`:"";
+function wireEasier(){
+  const d=$("#easier"); if(!d) return;
+  /* only searched once opened, so picking a Moon stays quick */
+  const fill=()=>{ if(!d.open||d.dataset.done) return; d.dataset.done=1;
+    const list=easier();
+    d.lastElementChild.innerHTML=list.length?list.map(x=>`<div class="card method ${OLV.DIFF[x.a.d]}">${methodHead(esc(nodeName(x.id)),`<span class="count">${OLV.DIFF[x.a.d]}</span>`)}<div class="mbody">${x.a.atoms.length?chips(x.a.atoms):'<div class="note">Nothing needed</div>'}<div class="row"><button data-from="${esc(x.id)}">Start here</button></div></div></div>`).join("")
+      :'<div class="note">No other arrival point needs less.</div>';
+  };
+  d.ontoggle=()=>{ S.easier=d.open; fill(); };
+  if(S.easier){ d.open=true; fill(); }
+}
 function renderRoutes(head,keepView){
   S.head=head;
   /* by level, keeping the earliest scenario first inside each */
@@ -1402,8 +1440,8 @@ function renderRoutes(head,keepView){
     return `${gap?gapHead(a,i):levelHead(alts,i)}<div class="card method ${OLV.DIFF[a.d]} ${far(a)?"far":""} ${i==S.sel?"sel":""}" data-alt="${i}">${methodHead(i+1,`${gap?`<span class="count">${OLV.DIFF[a.d]} · missing ${a.miss.length}</span>`:""}${scen}<small>${open?"&#9662;":"&#9656;"} ${shown.length}</small>${moon?videoChip(routeVideos(moon,a.steps),moon):""}`)}<div class="mbody">${gap?`<div class="need">${need(a)}</div>`:rest(a.atoms,common)}${steps}</div></div>`;
   });
   const cols=gap?[[...new Set(alts.map(a=>a.d))]]:columnsOf([...new Set(alts.map(a=>a.d))],d=>alts.filter(a=>a.d==d).length);
-  $("#out").innerHTML=head+besidesLine(common)+`<div class="cols" data-n="${cols.length}">${cols.map(c=>`<div>${cards.filter((_,i)=>c.includes(alts[i].d)).join("")}</div>`).join("")}</div>`;
-  headVideo();
+  $("#out").innerHTML=head+besidesLine(common)+`<div class="cols" data-n="${cols.length}">${cols.map(c=>`<div>${cards.filter((_,i)=>c.includes(alts[i].d)).join("")}</div>`).join("")}</div>`+easierSlot();
+  wireEasier(); headVideo();
   if(!keepView){ const st=routeSteps(); if(st.length){ fit(st.flatMap(s=>[s.from,s.to])); } }
   draw();
 }
