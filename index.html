@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" type="image/png" href="icon/AbilityHealthUp.png">
+<link rel="icon" type="image/png" href="icon/AbilityDownThrow.png">
 <title>Power Moon Logic Graph</title>
 <style>
 /* Fredoka One (SIL Open Font License) */
@@ -379,6 +379,10 @@ body.kit #left{width:600px}
 .ez button{white-space:nowrap}
 .ezc{grid-column:1/-1}.ezc .note{margin:0}
 @media (max-width:420px){.ez button{grid-column:1/-1;grid-row:3}}
+#hideLeft summary{cursor:pointer;padding:4px 0;font-weight:700}
+#hideLeft details .check{margin:3px 0 3px 14px}
+#scenRow{flex-wrap:wrap;gap:4px;justify-content:flex-start}
+#scenRow button{flex:0 0 auto;min-width:34px;padding:3px 8px}
 </style>
 </head>
 <body data-tab="" class="focus">
@@ -390,7 +394,7 @@ body.kit #left{width:600px}
   <section><h2>Runner</h2><label class="check"><input type="checkbox" id="hitboxes">Show runner hitboxes</label></section>
   <section><h2>Extra logic</h2><div class="row" id="diffX"></div></section>
   <section><h2>Hide abilities</h2><p class="hint">Hidden abilities count as unlocked and are left off every method.</p><div id="hideBox"></div></section>
-  <section><h2>Debug info</h2><div class="field"><label for="scen">Scenario of target kingdom</label><select id="scen"></select></div></section>
+  
 </div>
 <aside class="panel" id="left"><div class="scroll">
   <h2>Route</h2>
@@ -402,6 +406,8 @@ body.kit #left{width:600px}
   <label class="check"><input type="checkbox" id="names">Show move names</label>
   <label class="check"><input type="checkbox" id="jumpLock">Hide Jump Lock</label>
   <label class="check"><input type="checkbox" id="throwLock">Hide Cap Throw Lock</label>
+  <div id="hideLeft"></div>
+  <div id="scenBox" hidden><h2>Scenario</h2><div class="row" id="scenRow" role="group" aria-label="Scenario of target kingdom"></div><select id="scen" hidden></select></div>
   <h2>Viewing mode</h2><div class="row"><button id="modeNeeds" class="on">What do I need?</button><button id="modeKit">With my abilities</button></div>
   <div id="kitBox">
     <h2>Abilities</h2><div class="row"><button data-set="ab,1">All</button><button data-set="ab,0">None</button></div><div class="icons" id="abil"></div>
@@ -1526,6 +1532,9 @@ function setKingdom(k,quiet){
   document.querySelectorAll("#kingdoms button").forEach(b=>b.classList.toggle("on",b.dataset.k==k));
   const sc=new Set(); for(const e of M.edges) if(pageOf(M.nodes[e.a])==k) e.o.forEach(o=>(o.sc||[]).forEach(x=>sc.add(x)));
   $("#scen").innerHTML='<option value="0">Any</option>'+[...sc].sort((a,b)=>a-b).map(n=>`<option>${n}</option>`).join("");
+  { const sel=$("#scen"), row=$("#scenRow"), paintRow=()=>{ row.innerHTML=[...sel.options].map(o=>`<button data-scen="${o.value}" class="${o.value==sel.value?"on":""}" aria-pressed="${o.value==sel.value}">${o.text}</button>`).join(""); };
+    $("#scenBox").hidden=sel.options.length<2; paintRow();
+    row.onclick=e=>{ const b=e.target.closest("[data-scen]"); if(!b||b.dataset.scen==sel.value) return; sel.value=b.dataset.scen; paintRow(); sel.onchange(); }; }
   if(!quiet){ S.from=null; S.to=null; S.node=null; solve(); fit(); }
 }
 function choose(which,id){
@@ -1584,8 +1593,8 @@ const videoKey=v=>{ const gone=new Set([...assumed()].map(t=>vnorm(atomName(t)))
 function buildHide(){
   try{ S.hide=new Set(JSON.parse(localStorage.getItem("olv-hide"))||[]); }catch(e){}
   const bonus=["HealthUp","Paintings","OdysseyTravel","Wallet","RequiresDeath"];
-  const groups=[["Main",[...ABIL_ROWS[0],...ABIL_ROWS[1]]],["New",ABIL_ROWS[2]],["Jump/Cap Throw Lock",ABIL_ROWS[3]],["Bonus",bonus]];
-  const placed=new Set(groups.flatMap(g=>g[1]));
+  const groups=[["Main",[...ABIL_ROWS[0],...ABIL_ROWS[1]]],['Hide "Evil" Abilities',ABIL_ROWS[2],1],["Hide Bonus Abilities",bonus,1]];
+  const placed=new Set([...groups.flatMap(g=>g[1]),...ABIL_ROWS[3]]); /* the locks have their own toggles */
   groups.push(["Other",Object.keys(M.tokens).filter(t=>M.tokens[t].type=="ability"&&!placed.has(t)&&!M.tokens[t].always&&t!="RequiresDeath")]);
   const box=$("#hideBox"), syncs=[];
   const changed=()=>{ const before=edgeLooks(), was=S.reach&&S.reach.seen; const old=drawnGone; drawnGone=assumed(); syncs.forEach(f=>f()); syncKit();
@@ -1595,13 +1604,13 @@ function buildHide(){
     const node=S.node; solve(); if(node){ S.node=node; showNode(); }
     if(startShift(before,was,lock)&&!lock) sweep("#e6c200",null); };
   const check=(text,onchange)=>{ const l=document.createElement("label"); l.className="check"; const c=document.createElement("input"); c.type="checkbox"; c.onchange=()=>{ onchange(c.checked); changed(); }; l.append(c," "+text); return [l,c]; };
-  for(const [name,list] of groups){
+  for(const [name,list,left] of groups){
     const ts=list.filter(t=>t=="AnyThrow"||t=="RequiresDeath"||M.tokens[t]); if(!ts.length) continue;
     const d=document.createElement("details"), sum=document.createElement("summary"); sum.textContent=name; d.append(sum);
-    const [al,all]=check("Hide all "+name,on=>ts.forEach(t=>on?S.hide.add(t):S.hide.delete(t))); d.append(al);
+    const [al,all]=check(left?"Hide all":"Hide all "+name,on=>ts.forEach(t=>on?S.hide.add(t):S.hide.delete(t))); d.append(al);
     for(const t of ts){ const [l,c]=check(t=="AnyThrow"?"Any Cap Throw":atomName(t),on=>on?S.hide.add(t):S.hide.delete(t)); d.append(l); syncs.push(()=>c.checked=S.hide.has(t)); }
     syncs.push(()=>{ const n=ts.filter(t=>S.hide.has(t)).length; all.checked=n==ts.length; all.indeterminate=n>0&&n<ts.length; sum.textContent=name+(n?" ("+n+" hidden)":""); });
-    box.append(d);
+    (left?$("#hideLeft"):box).append(d);
   }
   for(const [id,ts] of [["#jumpLock",["SingleJump","CapReturnJump"]],["#throwLock",["AnyThrow"]]]){
     const c=$(id); c.onchange=()=>{ ts.forEach(t=>c.checked?S.hide.add(t):S.hide.delete(t)); changed(); };
