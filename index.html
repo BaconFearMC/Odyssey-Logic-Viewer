@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" type="image/png" href="icon/AbilityDeath.png">
+<link rel="icon" type="image/png" href="icon/AbilityDownThrow.png">
 <title>Power Moon Logic Graph</title>
 <style>
 /* Fredoka One (SIL Open Font License) */
@@ -867,7 +867,7 @@ function pieces(){
   const arrows=[];
   for(const e of M.edges){ const A=L.pos[e.a],B=L.pos[e.b], usable=e.o.filter(o=>o.d<=S.diff);
     if(!A||!B||hidden(e.a)||hidden(e.b)||!usable.length||e.k=="exit") continue;
-    const free=usable.some(o=>!o.t.length&&!o.n);
+    const free=usable.some(freeNow);
     arrows.push({x:(A[0]+B[0])/2,y:(A[1]+B[1])/2,a:A,b:B,c:rgb(e.k=="door"?"#e6c200":e.k=="painting"?"#b494f0":free?"#d8d8d8":COL[Math.min(...usable.map(o=>o.d))])}); }
   /* places are grouped by the icon they wear, so doors travel to doors, checkpoints to checkpoints, and so on */
   const icons={}, add=(kind,x)=>(icons[kind]=icons[kind]||[]).push(x), all=$("#allMoons").checked;
@@ -941,19 +941,23 @@ function morphFrame(now){
 }
 /* logic level change: newly allowed arrows swoop in and draw themselves; the ones ruled out snap in half and drift off */
 let shift=null;
+/* the graph's idea of "free": nothing left to bring once hidden abilities are taken as unlocked */
+let drawnGone=new Set();
+const freeNow=o=>!o.n&&o.t.every(t=>drawnGone.has(t)&&!(M.tokens[t]&&M.tokens[t].thr&&!drawnGone.has("AnyThrow")&&!OLV.THROWS.some(x=>drawnGone.has(x))));
 function edgeLooks(){
   const out=new Map();
   for(const e of M.edges){ const usable=e.o.filter(o=>o.d<=S.diff);
     if(!L.pos[e.a]||!L.pos[e.b]||hidden(e.a)||hidden(e.b)||!usable.length||e.k=="exit") continue;
-    const free=usable.some(o=>!o.t.length&&!o.n);
+    const free=usable.some(freeNow);
     out.set(e,e.k=="door"?"#e6c200":e.k=="painting"?"#b494f0":free?"#d8d8d8":COL[Math.min(...usable.map(o=>o.d))]); }
   return out;
 }
-function startShift(before){
+function startShift(before,was){
   if(calm()) return;
   const after=edgeLooks();
-  shift={born:[...after].filter(([e,c])=>before.get(e)!==c),gone:[...before].filter(([e,c])=>after.get(e)!==c),t0:performance.now()};
-  draw();
+  shift={born:[...after].filter(([e,c])=>before.get(e)!==c||(was&&S.reach&&!(was.has(e.a)&&was.has(e.b))&&S.reach.seen.has(e.a)&&S.reach.seen.has(e.b))),gone:[...before].filter(([e,c])=>after.get(e)!==c),t0:performance.now()};
+  const n=shift.born.length+shift.gone.length; if(!n) shift=null;
+  draw(); return n;
 }
 function drawShift(now){
   const T=Math.max(0,Math.min(1,(now-shift.t0)/1400));
@@ -1089,7 +1093,7 @@ function paint(){
     const usable=e.o.filter(o=>o.d<=S.diff); if(!usable.length) continue;
     const hot=focus&&(e.a==focus||e.b==focus), dim=(steps.length&&!hot)||(S.reach&&!(S.reach.seen.has(e.a)&&S.reach.seen.has(e.b)));
     cx.globalAlpha=hot?1:dim?.12:(e.k=="door"||e.k=="exit")?.22:.62;
-    const free=usable.some(o=>!o.t.length&&!o.n), tier=Math.min(...usable.map(o=>o.d));
+    const free=usable.some(freeNow), tier=Math.min(...usable.map(o=>o.d));
     const color=e.k=="door"||e.k=="exit"?"#e6c200":e.k=="painting"?"#b494f0":free?"#d8d8d8":COL[tier];
     if(e.k=="exit"&&!hot) continue;
     line(scr(A),scr(B),color,hot?3:1.4,e.k=="route"?null:[7,6],e.k=="route"&&!e.two&&cam.z>.18); }
@@ -1544,8 +1548,9 @@ function buildHide(){
   const placed=new Set(groups.flatMap(g=>g[1]));
   groups.push(["Other",Object.keys(M.tokens).filter(t=>M.tokens[t].type=="ability"&&!placed.has(t)&&!M.tokens[t].always&&t!="RequiresDeath")]);
   const box=$("#hideBox"), syncs=[];
-  const changed=()=>{ syncs.forEach(f=>f()); syncKit(); try{ localStorage.setItem("olv-hide",JSON.stringify([...S.hide])); }catch(e){}
-    const node=S.node; solve(); if(node){ S.node=node; showNode(); } };
+  const changed=()=>{ const before=edgeLooks(), was=S.reach&&S.reach.seen; drawnGone=assumed(); syncs.forEach(f=>f()); syncKit(); try{ localStorage.setItem("olv-hide",JSON.stringify([...S.hide])); }catch(e){}
+    const node=S.node; solve(); if(node){ S.node=node; showNode(); }
+    if(startShift(before,was)) sweep("#e6c200",null); };
   const check=(text,onchange)=>{ const l=document.createElement("label"); l.className="check"; const c=document.createElement("input"); c.type="checkbox"; c.onchange=()=>{ onchange(c.checked); changed(); }; l.append(c," "+text); return [l,c]; };
   for(const [name,list] of groups){
     const ts=list.filter(t=>t=="AnyThrow"||t=="RequiresDeath"||M.tokens[t]); if(!ts.length) continue;
@@ -1559,7 +1564,7 @@ function buildHide(){
     const c=$(id); c.onchange=()=>{ ts.forEach(t=>c.checked?S.hide.add(t):S.hide.delete(t)); changed(); };
     syncs.push(()=>c.checked=ts.every(t=>S.hide.has(t)));
   }
-  syncs.forEach(f=>f());
+  drawnGone=assumed(); syncs.forEach(f=>f());
 }
 function buildKit(){
   buildHide();
