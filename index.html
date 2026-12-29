@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" type="image/png" href="icon/AbilityDownThrow.png">
+<link rel="icon" type="image/png" href="icon/AbilityDeath.png">
 <title>Power Moon Logic Graph</title>
 <style>
 /* Fredoka One (SIL Open Font License) */
@@ -385,6 +385,8 @@ body.kit #left{width:600px}
   <h2>Hardest logic allowed</h2>
   <div class="row" id="diff"></div>
   <label class="check"><input type="checkbox" id="names">Show move names</label>
+  <label class="check"><input type="checkbox" id="jumpLock">Hide Jump Lock</label>
+  <label class="check"><input type="checkbox" id="throwLock">Hide Cap Throw Lock</label>
   <h2>Viewing mode</h2><div class="row"><button id="modeNeeds" class="on">What do I need?</button><button id="modeKit">With my abilities</button></div>
   <div id="kitBox">
     <h2>Abilities</h2><div class="row"><button data-set="ab,1">All</button><button data-set="ab,0">None</button></div><div class="icons" id="abil"></div>
@@ -575,7 +577,7 @@ function atomsOf(M,o,ctx){
   if(throwNeeded && !hide.has("AnyThrow") && !THROWS.some(t=>s.has(t)||hide.has(t))) s.add("AnyThrow");
   (o.n||[]).forEach(n=>s.add("@"+n));
   if(o.hp>1 && !(o.hp>3 && hide.has("HealthUp"))) s.add("MinHp"+o.hp);
-  if(o.death) s.add("RequiresDeath");
+  if(o.death && !hide.has("RequiresDeath")) s.add("RequiresDeath");
   return [...s];
 }
 function allowed(M,o,e,ctx,fromNode){
@@ -1272,7 +1274,7 @@ const startNode=()=>S.from||OLV.kingdomStart(M,S.to?kingdomOf(S.to):realKingdom(
 function context(){
   const t=Object.keys(M.tokens), target=S.to?kingdomOf(S.to):realKingdom(S.kingdom), ks=[target,kingdomOf(startNode())];
   const events=new Set(t.filter(x=>($("#peace").checked&&x.startsWith("WorldPeace_"))||($("#rock").checked&&x.startsWith("MoonRockActive_"))).concat("ReachedMushroomKingdom"));
-  return {hide:assumed(),home:kingdomOf(startNode()),maxDiff:S.diff,death:$("#death").checked,scen:+$("#scen").value||0,scenKingdom:target,events,
+  return {hide:assumed(),home:kingdomOf(startNode()),maxDiff:S.diff,death:$("#death").checked||S.hide.has("RequiresDeath"),scen:+$("#scen").value||0,scenKingdom:target,events,
     access:new Set(t.filter(x=>M.tokens[x].type=="kingdom"&&ks.some(k=>M.tokens[x].name.startsWith(k))))};
 }
 function solve(){
@@ -1459,7 +1461,9 @@ function showNode(){
   const id=S.node; if(!id){ return S.result?renderRoutes(S.head):solve(); }
   const atoms=o=>[...o.t,...(o.n||[]).map(n=>"@"+n),...(o.death?["RequiresDeath"]:[]),...(o.hp?["MinHp"+o.hp]:[])].filter(t=>!assumed().has(t)&&!(t.startsWith("MinHp")&&+t.slice(5)>3&&assumed().has("HealthUp")));
   const k=M.nodes[id].kingdom;
-  const opts=(list,moon)=>{ const common=commonOf(list.map(atoms)); return besidesLine(common)+[...list].sort(byScen).map((o,i,sorted)=>{ const extra=scenTag(o.sc,k)+(moon?videoChip(methodVideos(moon,o),moon):"");
+  const trim=list=>!S.hide.size?list:list.filter((o,i)=>{ const have=new Set(atoms(o)); if(OLV.THROWS.some(t=>have.has(t))) have.add("AnyThrow");
+    return !list.some((p,j)=>{ const a=atoms(p); return j!=i && p.d<=o.d && String(p.sc)==String(o.sc) && a.every(t=>have.has(t)) && (j<i||p.d<o.d||a.length<atoms(o).length); }); });
+  const opts=(all,moon)=>{ const list=trim(all), common=commonOf(list.map(atoms)); return besidesLine(common)+[...list].sort(byScen).map((o,i,sorted)=>{ const extra=scenTag(o.sc,k)+(moon?videoChip(methodVideos(moon,o),moon):"");
     const level=sorted.some(x=>x.d)?levelHead(sorted,i):"";
     return `${level}<div class="method ${OLV.DIFF[o.d]}">${extra?`<div class="mhead">${extra}</div>`:""}<div class="mbody">${rest(atoms(o),common)}</div></div>`; }).join(""); };
   const moons=(G.moonsAt[id]||[]).map(m=>`<div class="card" data-moon="${esc(m.id)}">${esc(m.name)}${m.o.some(o=>methodVideos(m,o).length)?"":videoChip(videosFor(m),m)}${m.o.length?opts(m.o,m):"<small>No route yet</small>"}</div>`).join("");
@@ -1535,7 +1539,7 @@ const assumed=()=>OLV.closeTokens(M,[...S.hide]);
 const videoKey=v=>{ const gone=new Set([...assumed()].map(t=>vnorm(atomName(t)))); return v.req.filter(r=>!gone.has(r)).sort().join("+"); };
 function buildHide(){
   try{ S.hide=new Set(JSON.parse(localStorage.getItem("olv-hide"))||[]); }catch(e){}
-  const bonus=["HealthUp","Paintings","OdysseyTravel","Wallet"];
+  const bonus=["HealthUp","Paintings","OdysseyTravel","Wallet","RequiresDeath"];
   const groups=[["Main",[...ABIL_ROWS[0],...ABIL_ROWS[1]]],["New",ABIL_ROWS[2]],["Jump/Cap Throw Lock",ABIL_ROWS[3]],["Bonus",bonus]];
   const placed=new Set(groups.flatMap(g=>g[1]));
   groups.push(["Other",Object.keys(M.tokens).filter(t=>M.tokens[t].type=="ability"&&!placed.has(t)&&!M.tokens[t].always&&t!="RequiresDeath")]);
@@ -1544,12 +1548,16 @@ function buildHide(){
     const node=S.node; solve(); if(node){ S.node=node; showNode(); } };
   const check=(text,onchange)=>{ const l=document.createElement("label"); l.className="check"; const c=document.createElement("input"); c.type="checkbox"; c.onchange=()=>{ onchange(c.checked); changed(); }; l.append(c," "+text); return [l,c]; };
   for(const [name,list] of groups){
-    const ts=list.filter(t=>t=="AnyThrow"||M.tokens[t]); if(!ts.length) continue;
+    const ts=list.filter(t=>t=="AnyThrow"||t=="RequiresDeath"||M.tokens[t]); if(!ts.length) continue;
     const d=document.createElement("details"), sum=document.createElement("summary"); sum.textContent=name; d.append(sum);
     const [al,all]=check("Hide all "+name,on=>ts.forEach(t=>on?S.hide.add(t):S.hide.delete(t))); d.append(al);
     for(const t of ts){ const [l,c]=check(t=="AnyThrow"?"Any Cap Throw":atomName(t),on=>on?S.hide.add(t):S.hide.delete(t)); d.append(l); syncs.push(()=>c.checked=S.hide.has(t)); }
     syncs.push(()=>{ const n=ts.filter(t=>S.hide.has(t)).length; all.checked=n==ts.length; all.indeterminate=n>0&&n<ts.length; sum.textContent=name+(n?" ("+n+" hidden)":""); });
     box.append(d);
+  }
+  for(const [id,ts] of [["#jumpLock",["SingleJump","CapReturnJump"]],["#throwLock",["AnyThrow"]]]){
+    const c=$(id); c.onchange=()=>{ ts.forEach(t=>c.checked?S.hide.add(t):S.hide.delete(t)); changed(); };
+    syncs.push(()=>c.checked=ts.every(t=>S.hide.has(t)));
   }
   syncs.forEach(f=>f());
 }
