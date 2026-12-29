@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" type="image/png" href="icon/AbilitySideflip.png">
+<link rel="icon" type="image/png" href="icon/AbilitySpinThrow.png">
 <title>Power Moon Logic Graph</title>
 <style>
 /* Fredoka One (SIL Open Font License) */
@@ -361,6 +361,9 @@ body.kit #left{width:600px}
 .book .inside{transform:rotateY(180deg);background:#efe6cc}
 #easier{margin-top:14px}
 #easier summary{cursor:pointer;font-weight:700;padding:8px 0}
+#debug{max-height:75vh;overflow:auto}
+#hideBox summary{cursor:pointer;padding:4px 0;font-weight:700}
+#hideBox details .check{margin-left:12px}
 </style>
 </head>
 <body data-tab="" class="focus">
@@ -371,6 +374,7 @@ body.kit #left{width:600px}
   <section><h2>Graph</h2><label class="check"><input type="checkbox" id="allMoons">Show all Moons on graph</label></section>
   <section><h2>Runner</h2><label class="check"><input type="checkbox" id="hitboxes">Show runner hitboxes</label></section>
   <section><h2>Extra logic</h2><div class="row" id="diffX"></div></section>
+  <section><h2>Hide abilities</h2><p class="hint">Hidden abilities count as unlocked and are left off every method.</p><div id="hideBox"></div></section>
   <section><h2>Debug info</h2><div class="field"><label for="scen">Scenario of target kingdom</label><select id="scen"></select></div></section>
 </div>
 <aside class="panel" id="left"><div class="scroll">
@@ -556,8 +560,9 @@ function closeTokens(M,list){ const out=new Set(); const add=t=>{ if(!t||out.has
 
 /* what one OR option costs, as a set of atoms the player has to bring */
 function atomsOf(M,o,ctx){
-  const s=new Set(); let throwNeeded=false;
+  const s=new Set(), hide=ctx.hide||new Set(); let throwNeeded=false;
   const add=t=>{
+    if(hide.has(t)) return;
     const k=M.tokens[t];
     if(t=="AnyThrow"){ throwNeeded=true; return; }
     if(!k){ s.add(t); return; }
@@ -567,9 +572,9 @@ function atomsOf(M,o,ctx){
     else if(t=="CapReturnJump") s.add(t);
   };
   o.t.forEach(add);
-  if(throwNeeded && !THROWS.some(t=>s.has(t))) s.add("AnyThrow");
+  if(throwNeeded && !hide.has("AnyThrow") && !THROWS.some(t=>s.has(t)||hide.has(t))) s.add("AnyThrow");
   (o.n||[]).forEach(n=>s.add("@"+n));
-  if(o.hp>1) s.add("MinHp"+o.hp);
+  if(o.hp>1 && !(o.hp>3 && hide.has("HealthUp"))) s.add("MinHp"+o.hp);
   if(o.death) s.add("RequiresDeath");
   return [...s];
 }
@@ -674,7 +679,7 @@ return {FIXED,owns,DIFF,THROWS,MAIN,KINGDOMS,parseCSV,dnf,options,buildModel,pre
 const $=s=>document.querySelector(s), esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const RAW="https://raw.githubusercontent.com/BaconFearMC/Odyssey-Logic-Viewer/main/";
 let M,G,BASE="";
-const S={kingdom:"Cap Kingdom",from:null,to:null,mode:"needs",diff:2,kit:new Set(),result:null,sel:0,node:null,reach:null};
+const S={hide:new Set(),kingdom:"Cap Kingdom",from:null,to:null,mode:"needs",diff:2,kit:new Set(),result:null,sel:0,node:null,reach:null};
 
 /* ---- load: always the live logic/ folder, so new saves show up with no rebuild ---- */
 async function get(path){ const r=await fetch(BASE+path,{cache:"no-cache"}); if(!r.ok) throw new Error(path+" ("+r.status+")"); return r.text(); }
@@ -1211,10 +1216,10 @@ function reqKey(atoms){
 const atPlace=(v,id)=>!v.from||(v.from=="kingdomstart"?id.endsWith("::start"):!!M.nodes[id]&&vplace(M.nodes[id].name)==v.from);
 /* a route gets a video when the part from the video's starting point needs exactly the video's moves */
 const routeVideos=(moon,steps)=>videosFor(moon).filter(v=>{
-  const want=[...v.req].sort().join("+");
+  const want=videoKey(v);
   return steps.some((s,i)=>(!v.from||atPlace(v,s.from))&&reqKey(steps.slice(i).flatMap(x=>x.atoms))==want);
 });
-const methodVideos=(moon,o)=>videosFor(moon).filter(v=>atPlace(v,moon.from)&&reqKey(OLV.atomsOf(M,o,{access:new Set()}))==[...v.req].sort().join("+"));
+const methodVideos=(moon,o)=>videosFor(moon).filter(v=>atPlace(v,moon.from)&&reqKey(OLV.atomsOf(M,o,{access:new Set(),hide:assumed()}))==videoKey(v));
 const videoChip=(list,moon)=>list.length?`<button class="vid" data-video="${esc(list.map(v=>v.id).join(","))}" data-vmoon="${esc(moon.id)}" title="${esc(list.map(v=>v.title).join("\n"))}">${list.length>1?list.length+" videos":"Video"}</button>`:"";
 const targetMoon=()=>S.to&&S.to.startsWith("moon:")?G.moonById[S.to.slice(5)]:null;
 
@@ -1267,7 +1272,7 @@ const startNode=()=>S.from||OLV.kingdomStart(M,S.to?kingdomOf(S.to):realKingdom(
 function context(){
   const t=Object.keys(M.tokens), target=S.to?kingdomOf(S.to):realKingdom(S.kingdom), ks=[target,kingdomOf(startNode())];
   const events=new Set(t.filter(x=>($("#peace").checked&&x.startsWith("WorldPeace_"))||($("#rock").checked&&x.startsWith("MoonRockActive_"))).concat("ReachedMushroomKingdom"));
-  return {home:kingdomOf(startNode()),maxDiff:S.diff,death:$("#death").checked,scen:+$("#scen").value||0,scenKingdom:target,events,
+  return {hide:assumed(),home:kingdomOf(startNode()),maxDiff:S.diff,death:$("#death").checked,scen:+$("#scen").value||0,scenKingdom:target,events,
     access:new Set(t.filter(x=>M.tokens[x].type=="kingdom"&&ks.some(k=>M.tokens[x].name.startsWith(k))))};
 }
 function solve(){
@@ -1452,7 +1457,7 @@ const connections=k=>M.links.filter(l=>(M.nodes[l.from]?pageOf(M.nodes[l.from]):
 function intro(){ return `<h2 class="khead"><span>${esc(S.kingdom)}</span><span>${connections(S.kingdom).toLocaleString("en-US")} node connections</span></h2><div class="note">Pick a Moon or place, or click a node.</div><h2>Moons</h2>`+moonList(M.moons.filter(m=>pageOf(m)==S.kingdom)); }
 function showNode(){
   const id=S.node; if(!id){ return S.result?renderRoutes(S.head):solve(); }
-  const atoms=o=>[...o.t,...(o.n||[]).map(n=>"@"+n),...(o.death?["RequiresDeath"]:[]),...(o.hp?["MinHp"+o.hp]:[])];
+  const atoms=o=>[...o.t,...(o.n||[]).map(n=>"@"+n),...(o.death?["RequiresDeath"]:[]),...(o.hp?["MinHp"+o.hp]:[])].filter(t=>!assumed().has(t)&&!(t.startsWith("MinHp")&&+t.slice(5)>3&&assumed().has("HealthUp")));
   const k=M.nodes[id].kingdom;
   const opts=(list,moon)=>{ const common=commonOf(list.map(atoms)); return besidesLine(common)+[...list].sort(byScen).map((o,i,sorted)=>{ const extra=scenTag(o.sc,k)+(moon?videoChip(methodVideos(moon,o),moon):"");
     const level=sorted.some(x=>x.d)?levelHead(sorted,i):"";
@@ -1525,7 +1530,31 @@ const ABIL_ROWS=[
   ["GroundPound","GroundPoundJump","Dive","DoubleJump","TripleJump","SideFlip","Spin","WallJump","LedgeGrab","Climb","Swing"],
   ["MoonLowGravity","Grab","Swim","Bike","Jaxi","RocketFlower","NpcTalk","Pipe2D","PSwitch","CapFlower","Scarecrow","Notes"],
   ["SingleJump","CapReturnJump","AnyThrow"]];
+/* a hidden move also covers what it is built on: you cannot have one without the other */
+const assumed=()=>OLV.closeTokens(M,[...S.hide]);
+const videoKey=v=>{ const gone=new Set([...assumed()].map(t=>vnorm(atomName(t)))); return v.req.filter(r=>!gone.has(r)).sort().join("+"); };
+function buildHide(){
+  try{ S.hide=new Set(JSON.parse(localStorage.getItem("olv-hide"))||[]); }catch(e){}
+  const bonus=["HealthUp","Paintings","OdysseyTravel"];
+  const groups=[["Main",[...ABIL_ROWS[0],...ABIL_ROWS[1]]],["New",ABIL_ROWS[2]],["Jump/Cap Throw Lock",ABIL_ROWS[3]],["Bonus",bonus]];
+  const placed=new Set(groups.flatMap(g=>g[1]));
+  groups.push(["Other",Object.keys(M.tokens).filter(t=>M.tokens[t].type=="ability"&&!placed.has(t)&&!M.tokens[t].always&&t!="RequiresDeath")]);
+  const box=$("#hideBox"), syncs=[];
+  const changed=()=>{ syncs.forEach(f=>f()); try{ localStorage.setItem("olv-hide",JSON.stringify([...S.hide])); }catch(e){}
+    const node=S.node; solve(); if(node){ S.node=node; showNode(); } };
+  const check=(text,onchange)=>{ const l=document.createElement("label"); l.className="check"; const c=document.createElement("input"); c.type="checkbox"; c.onchange=()=>{ onchange(c.checked); changed(); }; l.append(c," "+text); return [l,c]; };
+  for(const [name,list] of groups){
+    const ts=list.filter(t=>t=="AnyThrow"||M.tokens[t]); if(!ts.length) continue;
+    const d=document.createElement("details"), sum=document.createElement("summary"); sum.textContent=name; d.append(sum);
+    const [al,all]=check("Hide all "+name,on=>ts.forEach(t=>on?S.hide.add(t):S.hide.delete(t))); d.append(al);
+    for(const t of ts){ const [l,c]=check(t=="AnyThrow"?"Any Cap Throw":atomName(t),on=>on?S.hide.add(t):S.hide.delete(t)); d.append(l); syncs.push(()=>c.checked=S.hide.has(t)); }
+    syncs.push(()=>{ const n=ts.filter(t=>S.hide.has(t)).length; all.checked=n==ts.length; all.indeterminate=n>0&&n<ts.length; sum.textContent=name+(n?" ("+n+" hidden)":""); });
+    box.append(d);
+  }
+  syncs.forEach(f=>f());
+}
 function buildKit(){
+  buildHide();
   let off=[]; try{ off=JSON.parse(localStorage.getItem("olv-off"))||[]; }catch(e){}
   for(const [t,k] of Object.entries(M.tokens)) if(["ability","capture"].includes(k.type)&&(!off.includes(t)||(k.always&&t!="CapReturnJump"))) S.kit.add(t);
   const label=t=>t=="AnyThrow"?"Any Cap Throw":atomName(t);
