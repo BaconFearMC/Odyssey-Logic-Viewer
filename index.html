@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" type="image/png" href="icon/AbilityDownThrow.png">
+<link rel="icon" type="image/png" href="icon/AbilityHealthUp.png">
 <title>Power Moon Logic Graph</title>
 <style>
 /* Fredoka One (SIL Open Font License) */
@@ -73,7 +73,8 @@ body.kit #left{width:460px}
 .ic i{position:absolute;top:-5px;right:-4px;display:flex;pointer-events:none}
 .ic i img{width:15px;height:15px;background:#111;border:1px solid var(--gold);border-radius:50%}
 .ic i img+img{margin-left:-5px}
-.ic u{position:absolute;bottom:0;left:0;right:0;font-size:8px;text-decoration:none;background:#111;color:var(--gold)}
+.ci{position:relative;display:inline-flex}
+.ci u,.ic u{position:absolute;top:50%;transform:translateY(-50%);left:0;right:0;text-align:center;pointer-events:none;font-size:8px;text-decoration:none;background:#111;color:var(--gold)}
 .ic.na{opacity:.22;filter:grayscale(1);cursor:default;border-color:var(--border)}
 .hp{position:relative;display:inline-flex;margin-right:4px}
 .hp sup{position:absolute;top:-4px;right:-5px;min-width:11px;line-height:11px;text-align:center;font-size:9px;background:#111;color:#fff;border-radius:6px}
@@ -364,6 +365,20 @@ body.kit #left{width:600px}
 #debug{max-height:75vh;overflow:auto}
 #hideBox summary{cursor:pointer;padding:4px 0;font-weight:700}
 #hideBox details .check{margin-left:12px}
+.ez{--t:var(--casual);display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 10px;align-items:center;margin:6px 0;padding:8px 10px;border:2px solid var(--t);border-radius:8px;background:rgba(20,21,23,.55)}
+.ez.advanced{--t:var(--advanced)}.ez.expert{--t:var(--expert)}.ez.glitched{--t:var(--glitched)}
+.ezi{display:flex;gap:4px}
+.ez .mi{position:relative;width:34px;height:34px;display:flex;align-items:center;justify-content:center}
+.ez .mi img{max-width:100%;max-height:100%;object-fit:contain}
+.ez .mi img.over{position:absolute;inset:0;margin:auto;width:68%;height:68%;filter:drop-shadow(0 1px 2px #000)}
+.ez .dot{width:15px;height:15px;border:2px solid #111;background:#d6d8de;border-radius:50%}
+.ez .dot.start{background:#ff4d5e}.ez .dot.door{background:#e0a94a;border-radius:0}.ez .dot.event{background:#b494f0}.ez .dot.cp{background:#e6c200;border-radius:0;transform:rotate(45deg)}
+.ezn{min-width:0;overflow-wrap:break-word}
+.ezn b{display:block;font-weight:400;font-size:14px}
+.ezn small{display:block;color:var(--dim)}.ezn small span{color:var(--t);text-transform:capitalize}
+.ez button{white-space:nowrap}
+.ezc{grid-column:1/-1}.ezc .note{margin:0}
+@media (max-width:420px){.ez button{grid-column:1/-1;grid-row:3}}
 </style>
 </head>
 <body data-tab="" class="focus">
@@ -952,14 +967,38 @@ function edgeLooks(){
     out.set(e,e.k=="door"?"#e6c200":e.k=="painting"?"#b494f0":free?"#d8d8d8":COL[Math.min(...usable.map(o=>o.d))]); }
   return out;
 }
-function startShift(before,was){
+/* Jump and Cap Throw Lock only recolour connections, so those buzz where they are while the lock's icon drops in or lifts out */
+const lockImg={};
+function lockIcon(t){ let i=lockImg[t]; if(!i){ i=lockImg[t]=new Image(); i.src=BASE+"icon/"+iconFile(t)+".png"; } return i; }
+function drawBuzz(now){
+  const T=Math.max(0,Math.min(1,(now-shift.t0)/1500)), mix=Math.max(0,Math.min(1,(T-.35)/.3)), shake=5*Math.sin(now/16)*Math.min(1,(1-T)*3);
+  const size=Math.max(26,Math.min(48,56*cam.z)), u=Math.min(1,T/.6);
+  for(const [e,from,to] of shift.buzz){
+    const a=scr(L.pos[e.a]), b=scr(L.pos[e.b]), len=Math.hypot(b[0]-a[0],b[1]-a[1])||1, dx=-(b[1]-a[1])/len*shake, dy=(b[0]-a[0])/len*shake;
+    const A=[a[0]+dx,a[1]+dy], B=[b[0]+dx,b[1]+dy];
+    cx.globalAlpha=1; line(A,B,from,4.5); cx.globalAlpha=mix; line(A,B,to,4.5);
+    const mx=(a[0]+b[0])/2, my=(a[1]+b[1])/2;
+    shift.icons.forEach((t,n)=>{
+      const x=mx+(n-(shift.icons.length-1)/2)*size*.9, y=my-110*(shift.falling?1-u*u:1-(1-u)*(1-u));
+      const k=T<.6?1:1-(T-.6)/.4;
+      cx.globalAlpha=Math.max(0,Math.min(1,k)); const i=lockIcon(t);
+      if(i.complete&&i.naturalWidth) drawIcon(i,x,y,t=="AnyThrow"?size*1.7:size);
+      if(t=="AnyThrow"){ cx.textAlign="center"; cx.font=`${size*.32}px "Fredoka One",sans-serif`; cx.lineWidth=3; cx.strokeStyle="#111"; cx.strokeText("ANY",x,y+size*.12); cx.fillStyle="#e6c200"; cx.fillText("ANY",x,y+size*.12); }
+    });
+  }
+  cx.globalAlpha=1;
+  if(T<1) draw(); else{ shift=null; draw(); }
+}
+function startShift(before,was,lock){
   if(calm()) return;
   const after=edgeLooks();
   shift={born:[...after].filter(([e,c])=>before.get(e)!==c||(was&&S.reach&&!(was.has(e.a)&&was.has(e.b))&&S.reach.seen.has(e.a)&&S.reach.seen.has(e.b))),gone:[...before].filter(([e,c])=>after.get(e)!==c),t0:performance.now()};
   const n=shift.born.length+shift.gone.length; if(!n) shift=null;
+  else if(lock) shift={...lock,born:[],gone:[],buzz:shift.born.map(([e,c])=>[e,before.get(e)||c,c]),t0:shift.t0};
   draw(); return n;
 }
 function drawShift(now){
+  if(shift.buzz) return drawBuzz(now);
   const T=Math.max(0,Math.min(1,(now-shift.t0)/1400));
   const each=(list,fn)=>list.forEach(([e,c],i)=>{ const u=Math.max(0,Math.min(1,(T-.35*i/list.length)/.65));
     const a=scr(L.pos[e.a]), b=scr(L.pos[e.b]), len=Math.hypot(b[0]-a[0],b[1]-a[1])||1;
@@ -1088,7 +1127,7 @@ function paint(){
     if(b.sub){ const sy=y+b.sub.y*cam.z; cx.beginPath(); cx.moveTo(x,sy); cx.lineTo(x+b.w*cam.z,sy); cx.stroke(); cx.fillText(stageName(b.sub.stage),x+10*cam.z+2,sy+44*cam.z+4,Math.max(20,b.w*cam.z-6)); } }
   const open=new Set(), shut=new Set();
   for(const e of M.edges){ const ok=e.o.some(o=>o.d<=S.diff); for(const i of [e.a,e.b]) (ok?open:shut).add(i); }
-  const flying=new Set(shift?shift.born.map(x=>x[0]):[]);
+  const flying=new Set(shift?[...shift.born,...shift.buzz||[]].map(x=>x[0]):[]);
   for(const e of M.edges){ const A=L.pos[e.a],B=L.pos[e.b]; if(!A||!B||flying.has(e)||hidden(e.a)||hidden(e.b)) continue;
     const usable=e.o.filter(o=>o.d<=S.diff); if(!usable.length) continue;
     const hot=focus&&(e.a==focus||e.b==focus), dim=(steps.length&&!hot)||(S.reach&&!(S.reach.seen.has(e.a)&&S.reach.seen.has(e.b)));
@@ -1189,7 +1228,7 @@ function atomName(a){
   if(a.startsWith("MoonRockActive_")) return "Moon Rock ("+a.slice(15)+")";
   return k?k.name:a;
 }
-const badged=a=>{ const pre=builtOn(a); return `<span class="ci${pre.length?" pre":""}"${pre.length?` title="Includes ${esc(pre.map(atomName).join(" and "))}"`:""}>${atomIcon(a)}${pre.length?`<i>${pre.map(p=>img(p)).join("")}</i>`:""}</span>`; };
+const badged=a=>{ const pre=builtOn(a); return `<span class="ci${pre.length?" pre":""}"${pre.length?` title="Includes ${esc(pre.map(atomName).join(" and "))}"`:""}>${atomIcon(a)}${a=="AnyThrow"?"<u>ANY</u>":""}${pre.length?`<i>${pre.map(p=>img(p)).join("")}</i>`:""}</span>`; };
 /* abilities first, then captures, then anything else, each A to Z */
 const tokRank=a=>{ const t=a.startsWith("MinHp")||a=="AnyThrow"||a=="RequiresDeath"?"ability":(M.tokens[a]||{}).type; return t=="ability"?0:t=="capture"?1:2; };
 const byName=(a,b)=>tokRank(a)-tokRank(b)||atomName(a).localeCompare(atomName(b));
@@ -1421,14 +1460,15 @@ function easier(){
   }
   return out.sort((x,y)=>x.a.atoms.length-y.a.atoms.length||x.a.d-y.a.d||x.a.steps.length-y.a.steps.length);
 }
-const easierSlot=()=>targetMoon()?`<details id="easier"><summary>See easier methods</summary><div></div></details>`:"";
+const easierSlot=()=>targetMoon()?`<details id="easier"><summary>See from easier places</summary><div></div></details>`:"";
 function wireEasier(){
   const d=$("#easier"); if(!d) return;
   /* only searched once opened, so picking a Moon stays quick */
   const fill=()=>{ if(!d.open||d.dataset.done) return; d.dataset.done=1;
     const list=easier();
-    d.lastElementChild.innerHTML=list.length?list.map(x=>`<div class="card method ${OLV.DIFF[x.a.d]}">${methodHead(esc(nodeName(x.id)),`<span class="count">${OLV.DIFF[x.a.d]}</span>`)}<div class="mbody">${x.a.atoms.length?chips(x.a.atoms):'<div class="note">Nothing needed</div>'}<div class="row"><button data-from="${esc(x.id)}">Start here</button></div></div></div>`).join("")
-      :'<div class="note">No other arrival point needs less.</div>';
+    d.lastElementChild.innerHTML=list.length?list.map(x=>{ const z=zoneSide(x.id), c=OLV.DIFF[x.a.d];
+      return `<div class="ez ${c}"><div class="ezi">${menuIcon(x.id)}${z?z.icon:""}</div><div class="ezn"><b>${esc(nodeName(x.id))}</b><small>${esc(where(x.id))} · <span>${c}</span></small></div><button data-from="${esc(x.id)}">Start here</button><div class="ezc">${x.a.atoms.length?chips(x.a.atoms):'<div class="note">Nothing needed</div>'}</div></div>`; }).join("")
+      :'<div class="note">No other place needs less.</div>';
   };
   d.ontoggle=()=>{ S.easier=d.open; fill(); };
   if(S.easier){ d.open=true; fill(); }
@@ -1548,9 +1588,12 @@ function buildHide(){
   const placed=new Set(groups.flatMap(g=>g[1]));
   groups.push(["Other",Object.keys(M.tokens).filter(t=>M.tokens[t].type=="ability"&&!placed.has(t)&&!M.tokens[t].always&&t!="RequiresDeath")]);
   const box=$("#hideBox"), syncs=[];
-  const changed=()=>{ const before=edgeLooks(), was=S.reach&&S.reach.seen; drawnGone=assumed(); syncs.forEach(f=>f()); syncKit(); try{ localStorage.setItem("olv-hide",JSON.stringify([...S.hide])); }catch(e){}
+  const changed=()=>{ const before=edgeLooks(), was=S.reach&&S.reach.seen; const old=drawnGone; drawnGone=assumed(); syncs.forEach(f=>f()); syncKit();
+    const flipped=[...new Set([...old,...drawnGone])].filter(t=>old.has(t)!=drawnGone.has(t));
+    const jump=flipped.some(t=>t=="SingleJump"||t=="CapReturnJump"), cap=flipped.includes("AnyThrow");
+    const lock=flipped.length&&flipped.every(t=>["SingleJump","CapReturnJump","AnyThrow"].includes(t))?{icons:[...(jump?["SingleJump"]:[]),...(cap?["AnyThrow"]:[])],falling:drawnGone.has(flipped[0])}:null; try{ localStorage.setItem("olv-hide",JSON.stringify([...S.hide])); }catch(e){}
     const node=S.node; solve(); if(node){ S.node=node; showNode(); }
-    if(startShift(before,was)) sweep("#e6c200",null); };
+    if(startShift(before,was,lock)&&!lock) sweep("#e6c200",null); };
   const check=(text,onchange)=>{ const l=document.createElement("label"); l.className="check"; const c=document.createElement("input"); c.type="checkbox"; c.onchange=()=>{ onchange(c.checked); changed(); }; l.append(c," "+text); return [l,c]; };
   for(const [name,list] of groups){
     const ts=list.filter(t=>t=="AnyThrow"||t=="RequiresDeath"||M.tokens[t]); if(!ts.length) continue;
@@ -1564,7 +1607,7 @@ function buildHide(){
     const c=$(id); c.onchange=()=>{ ts.forEach(t=>c.checked?S.hide.add(t):S.hide.delete(t)); changed(); };
     syncs.push(()=>c.checked=ts.every(t=>S.hide.has(t)));
   }
-  drawnGone=assumed(); syncs.forEach(f=>f());
+  drawnGone=assumed(); syncs.forEach(f=>f()); lockIcon("SingleJump"); lockIcon("AnyThrow");
 }
 function buildKit(){
   buildHide();
