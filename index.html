@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" type="image/png" href="icon/AbilityDownThrow.png">
+<link rel="icon" type="image/png" href="icon/AbilityNeutralThrow.png">
 <title>Power Moon Logic Graph</title>
 <style>
 /* Fredoka One (SIL Open Font License) */
@@ -889,7 +889,7 @@ function pieces(){
   for(const e of M.edges){ const A=L.pos[e.a],B=L.pos[e.b], usable=e.o.filter(o=>o.d<=S.diff);
     if(!A||!B||hidden(e.a)||hidden(e.b)||!usable.length||e.k=="exit") continue;
     const free=usable.some(freeNow);
-    arrows.push({x:(A[0]+B[0])/2,y:(A[1]+B[1])/2,a:A,b:B,c:rgb(e.k=="door"?"#e6c200":e.k=="painting"?"#b494f0":free?"#d8d8d8":COL[Math.min(...usable.map(o=>o.d))])}); }
+    arrows.push({x:(A[0]+B[0])/2,y:(A[1]+B[1])/2,a:A,b:B,c:rgb(e.k=="door"?"#e6c200":e.k=="painting"&&!free?"#b494f0":free?"#d8d8d8":COL[Math.min(...usable.map(o=>o.d))])}); }
   /* places are grouped by the icon they wear, so doors travel to doors, checkpoints to checkpoints, and so on */
   const icons={}, add=(kind,x)=>(icons[kind]=icons[kind]||[]).push(x), all=$("#allMoons").checked;
   for(const id of L.ids){ const n=M.nodes[id], [x,y]=L.pos[id];
@@ -970,7 +970,7 @@ function edgeLooks(){
   for(const e of M.edges){ const usable=e.o.filter(o=>o.d<=S.diff);
     if(!L.pos[e.a]||!L.pos[e.b]||hidden(e.a)||hidden(e.b)||!usable.length||e.k=="exit") continue;
     const free=usable.some(freeNow);
-    out.set(e,e.k=="door"?"#e6c200":e.k=="painting"?"#b494f0":free?"#d8d8d8":COL[Math.min(...usable.map(o=>o.d))]); }
+    out.set(e,e.k=="door"?"#e6c200":e.k=="painting"&&!free?"#b494f0":free?"#d8d8d8":COL[Math.min(...usable.map(o=>o.d))]); }
   return out;
 }
 /* Jump and Cap Throw Lock only recolour connections, so those buzz where they are while the lock's icon drops in or lifts out */
@@ -979,13 +979,13 @@ function lockIcon(t){ let i=lockImg[t]; if(!i){ i=lockImg[t]=new Image(); i.src=
 function drawBuzz(now){
   const T=Math.max(0,Math.min(1,(now-shift.t0)/1500)), mix=Math.max(0,Math.min(1,(T-.35)/.3)), shake=5*Math.sin(now/16)*Math.min(1,(1-T)*3);
   const size=Math.max(26,Math.min(48,56*cam.z)), u=Math.min(1,T/.6);
-  for(const [e,from,to] of shift.buzz){
+  for(const [e,from,to,icons] of shift.buzz){
     const a=scr(L.pos[e.a]), b=scr(L.pos[e.b]), len=Math.hypot(b[0]-a[0],b[1]-a[1])||1, dx=-(b[1]-a[1])/len*shake, dy=(b[0]-a[0])/len*shake;
     const A=[a[0]+dx,a[1]+dy], B=[b[0]+dx,b[1]+dy];
     cx.globalAlpha=1; line(A,B,from,4.5); cx.globalAlpha=mix; line(A,B,to,4.5);
     const mx=(a[0]+b[0])/2, my=(a[1]+b[1])/2;
-    shift.icons.forEach((t,n)=>{
-      const x=mx+(n-(shift.icons.length-1)/2)*size*.9, y=my-110*(shift.falling?1-u*u:1-(1-u)*(1-u));
+    icons.forEach((t,n)=>{
+      const x=mx+(n-(icons.length-1)/2)*size*.9, y=my-110*(shift.falling?1-u*u:1-(1-u)*(1-u));
       const k=T<.6?1:1-(T-.6)/.4;
       cx.globalAlpha=Math.max(0,Math.min(1,k)); const i=lockIcon(t);
       if(i.complete&&i.naturalWidth) drawIcon(i,x,y,t=="AnyThrow"?size*1.7:size);
@@ -1000,7 +1000,7 @@ function startShift(before,was,lock){
   const after=edgeLooks();
   shift={born:[...after].filter(([e,c])=>before.get(e)!==c||(was&&S.reach&&!(was.has(e.a)&&was.has(e.b))&&S.reach.seen.has(e.a)&&S.reach.seen.has(e.b))),gone:[...before].filter(([e,c])=>after.get(e)!==c),t0:performance.now()};
   const n=shift.born.length+shift.gone.length; if(!n) shift=null;
-  else if(lock) shift={...lock,born:[],gone:[],buzz:shift.born.map(([e,c])=>[e,before.get(e)||c,c]),t0:shift.t0};
+  else if(lock) shift={...lock,born:[],gone:[],buzz:shift.born.map(([e,c])=>[e,before.get(e)||c,c,lock.tokens.filter(t=>e.o.some(o=>o.d<=S.diff&&(o.t.includes(t)||(t=="AnyThrow"&&o.t.some(x=>M.tokens[x]&&M.tokens[x].thr)))))]),t0:shift.t0};
   draw(); return n;
 }
 function drawShift(now){
@@ -1139,7 +1139,7 @@ function paint(){
     const hot=focus&&(e.a==focus||e.b==focus), dim=(steps.length&&!hot)||(S.reach&&!(S.reach.seen.has(e.a)&&S.reach.seen.has(e.b)));
     cx.globalAlpha=hot?1:dim?.12:(e.k=="door"||e.k=="exit")?.22:.62;
     const free=usable.some(freeNow), tier=Math.min(...usable.map(o=>o.d));
-    const color=e.k=="door"||e.k=="exit"?"#e6c200":e.k=="painting"?"#b494f0":free?"#d8d8d8":COL[tier];
+    const color=e.k=="door"||e.k=="exit"?"#e6c200":e.k=="painting"&&!free?"#b494f0":free?"#d8d8d8":COL[tier];
     if(e.k=="exit"&&!hot) continue;
     line(scr(A),scr(B),color,hot?3:1.4,e.k=="route"?null:[7,6],e.k=="route"&&!e.two&&cam.z>.18); }
   cx.globalAlpha=1;
@@ -1599,8 +1599,9 @@ function buildHide(){
   const box=$("#hideBox"), syncs=[];
   const changed=()=>{ const before=edgeLooks(), was=S.reach&&S.reach.seen; const old=drawnGone; drawnGone=assumed(); syncs.forEach(f=>f()); syncKit();
     const flipped=[...new Set([...old,...drawnGone])].filter(t=>old.has(t)!=drawnGone.has(t));
-    const jump=flipped.some(t=>t=="SingleJump"||t=="CapReturnJump"), cap=flipped.includes("AnyThrow");
-    const lock=flipped.length&&flipped.every(t=>["SingleJump","CapReturnJump","AnyThrow"].includes(t))?{icons:[...(jump?["SingleJump"]:[]),...(cap?["AnyThrow"]:[])],falling:drawnGone.has(flipped[0])}:null; try{ localStorage.setItem("olv-hide",JSON.stringify([...S.hide])); }catch(e){}
+    /* every toggle on the left tab animates this way, each connection showing the abilities it asked for */
+    const left=["SingleJump","CapReturnJump","AnyThrow",...ABIL_ROWS[2],"HealthUp","Paintings","OdysseyTravel","Wallet","RequiresDeath"];
+    const lock=flipped.length&&flipped.every(t=>left.includes(t))?{tokens:flipped,falling:drawnGone.has(flipped[0])}:null;
     const node=S.node; solve(); if(node){ S.node=node; showNode(); }
     if(startShift(before,was,lock)&&!lock) sweep("#e6c200",null); };
   const check=(text,onchange)=>{ const l=document.createElement("label"); l.className="check"; const c=document.createElement("input"); c.type="checkbox"; c.onchange=()=>{ onchange(c.checked); changed(); }; l.append(c," "+text); return [l,c]; };
