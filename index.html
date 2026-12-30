@@ -916,7 +916,7 @@ let morph=null;
 const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
 function pieces(){
   const byPlace=(a,b)=>a.x-b.x||a.y-b.y;
-  const boxes=L.boxes.map(b=>({x:b.x,y:b.y,w:b.w,h:b.h,main:b.main,label:stageName(b.stage),mini:b.mini,story:b.story,sub:b.sub&&{y:b.sub.y,label:stageName(b.sub.stage)},
+  const boxes=L.boxes.map(b=>({x:b.x,y:b.y,w:b.w,h:b.h,main:b.main,label:stageName(b.stage),icon:boxIcon(b),mini:b.mini,story:b.story,sub:b.sub&&{y:b.sub.y,label:stageName(b.sub.stage),icon:boxIcon(b.sub)},
     c:b.mini?[14,30,92,.85]:b.main?[230,194,0,.045]:b.story?[184,148,0,.17]:[130,16,28,.34], l:b.mini?[64,96,190,.85]:b.main?[230,194,0,.45]:b.story?[196,160,0,.75]:[176,48,60,.7]})).sort((a,b)=>b.main-a.main||byPlace(a,b));
   const arrows=[];
   for(const e of M.edges){ const A=L.pos[e.a],B=L.pos[e.b], usable=e.o.filter(o=>o.d<=S.diff);
@@ -970,10 +970,10 @@ function drawMorph(t,opacity){
     const lift=Math.sin(Math.PI*e), x=mix(a.x,b.x,e), y=mix(a.y,b.y,e)-lift*(i%2?40:-40), w=mix(a.w,b.w,e), h=mix(a.h,b.h,e);
     cx.globalAlpha=o; cx.fillStyle=tint(a.c,b.c,e,mix(a.c[3],b.c[3],e)); cx.strokeStyle=tint(a.l,b.l,e,mix(a.l[3],b.l[3],e)); cx.lineWidth=1.5+lift*2;
     cx.fillRect(x,y,w,h); cx.strokeRect(x,y,w,h);
-    const n=e<.5?a:b, z=mix(a.z,b.z,e), room=Math.max(20,w-6); cx.globalAlpha=o*Math.abs(2*e-1);
-    cx.fillStyle=n.mini?"#a9c1ff":n.main||n.story?"#e6c200":"#f08a92"; cx.textAlign="left"; cx.font=`${Math.max(10,Math.min(30,34*z))}px "Fredoka One",sans-serif`;
-    cx.fillText(n.label,x+10*z+2,y+44*z+4,room);
-    if(n.sub){ const sy=y+h*(n.sy/n.h); cx.beginPath(); cx.moveTo(x,sy); cx.lineTo(x+w,sy); cx.stroke(); cx.fillText(n.sub.label,x+10*z+2,sy+44*z+4,room); } });
+    const n=e<.5?a:b, z=mix(a.z,b.z,e), sy=n.sub?h*(n.sy/n.h):h; cx.globalAlpha=o*Math.abs(2*e-1);
+    const ink=cx.fillStyle=n.mini?"#a9c1ff":n.main||n.story?"#e6c200":"#f08a92";
+    boxTitle(n.label,n.icon,n.main,x,y,w,sy,z);
+    if(n.sub){ cx.beginPath(); cx.moveTo(x,y+sy); cx.lineTo(x+w,y+sy); cx.stroke(); cx.fillStyle=ink; boxTitle(n.sub.label,n.sub.icon,false,x,y+sy,w,h-sy,z); } });
   each(from.arrows,to.arrows,(a,b,e,u,o,i)=>{
     const swing=Math.sin(Math.PI*e)*(i%2?70:-70), p=(q,r)=>[mix(q[0],r[0],e)+swing*.6,mix(q[1],r[1],e)+swing];
     cx.globalAlpha=o*.4; const color=tint(a.c,b.c,e,1); line(p(a.a,b.a),p(a.b,b.b),color,1.4+Math.sin(Math.PI*e),null,true); });
@@ -1154,6 +1154,30 @@ function drawMoons(){
   }
   cx.globalAlpha=1;
 }
+/* box titles: the kingdom icon leads the kingdom name; a subarea's icon sits in its box's top right corner */
+const titleImg={};
+function titlePic(path){
+  if(!path) return null;
+  let i=titleImg[path]; if(!i){ i=titleImg[path]=new Image(); i.onload=draw; i.src=BASE+"icon/"+path+".png"; }
+  return i.complete&&i.naturalWidth?i:null;
+}
+const boxIcon=b=>b.main?kingdomIcon(S.kingdom):SUB_ICON[b.stage]&&"kingdomsubicons/"+SUB_ICON[b.stage];
+function shadowIcon(i,x,y,size){
+  const d=devicePixelRatio||1; cx.save(); cx.shadowColor="rgba(0,0,0,.85)"; cx.shadowBlur=size*.14*d; cx.shadowOffsetY=size*.08*d; drawIcon(i,x,y,size); cx.restore();
+}
+function cornerIcon(pic,x,y,w,h,z){
+  if(!pic) return 0;
+  const size=Math.max(0,Math.min(Math.max(18,Math.min(52,64*z)),w*.4,h*.7)), pad=Math.max(2,8*z);
+  shadowIcon(pic,x+w-pad-size/2,y+pad+size/2,size); return size+pad;
+}
+/* x, y, w, h: the box (or one half of a stacked pair) on screen */
+function boxTitle(label,path,lead,x,y,w,h,z,marks=[]){
+  const font=Math.max(10,Math.min(30,34*z)), base=y+44*z+4, pic=titlePic(path);
+  let tx=x+10*z+2, room=w-6;
+  if(pic&&lead){ const size=font*1.5; shadowIcon(pic,tx+size/2,base-font*.35,size); tx+=size+font*.25; room-=size+font*.25; }
+  else if(pic) room-=cornerIcon(pic,x,y,w,h,z);
+  cx.textAlign="left"; cx.font=`${font}px "Fredoka One",sans-serif`; cx.fillText(label,tx,base,Math.max(20,room)); /* squeeze long names into their box */
+}
 function paint(){
   queued=false; const d=devicePixelRatio||1; cx.setTransform(d,0,0,d,0,0); cx.clearRect(0,0,innerWidth,innerHeight);
   const gap=Math.max(14,44*cam.z); cx.fillStyle="rgba(255,255,255,.05)";
@@ -1162,8 +1186,10 @@ function paint(){
   const steps=routeSteps(), onRoute=new Set(steps.flatMap(s=>[s.from,s.to])), focus=hover||S.node;
   for(const b of L.boxes){ const [x,y]=scr([b.x,b.y]); cx.fillStyle=b.mini?"rgba(14,30,92,.85)":b.main?"rgba(230,194,0,.045)":b.story?"rgba(184,148,0,.17)":"rgba(130,16,28,.34)"; cx.strokeStyle=b.mini?"rgba(64,96,190,.85)":b.main?"rgba(230,194,0,.45)":b.story?"rgba(196,160,0,.75)":"rgba(176,48,60,.7)"; cx.lineWidth=1.5;
     cx.fillRect(x,y,b.w*cam.z,b.h*cam.z); cx.strokeRect(x,y,b.w*cam.z,b.h*cam.z);
-    cx.fillStyle=b.mini?"#a9c1ff":b.main||b.story?"#e6c200":"#f08a92"; cx.textAlign="left"; cx.font=`${Math.max(10,Math.min(30,34*cam.z))}px "Fredoka One",sans-serif`; cx.fillText(stageName(b.stage),x+10*cam.z+2,y+44*cam.z+4,Math.max(20,b.w*cam.z-6)); /* squeeze long names into their box */
-    if(b.sub){ const sy=y+b.sub.y*cam.z; cx.beginPath(); cx.moveTo(x,sy); cx.lineTo(x+b.w*cam.z,sy); cx.stroke(); cx.fillText(stageName(b.sub.stage),x+10*cam.z+2,sy+44*cam.z+4,Math.max(20,b.w*cam.z-6)); } }
+    const w=b.w*cam.z, h=b.h*cam.z, sy=b.sub?b.sub.y*cam.z:h, ink=cx.fillStyle=b.mini?"#a9c1ff":b.main||b.story?"#e6c200":"#f08a92";
+    const marks=L.ids.map(i=>scr(L.pos[i]));
+    boxTitle(stageName(b.stage),boxIcon(b),b.main,x,y,w,sy,cam.z,marks);
+    if(b.sub){ cx.beginPath(); cx.moveTo(x,y+sy); cx.lineTo(x+w,y+sy); cx.stroke(); cx.fillStyle=ink; boxTitle(stageName(b.sub.stage),boxIcon(b.sub),false,x,y+sy,w,h-sy,cam.z,marks); } }
   const open=new Set(), shut=new Set();
   for(const e of M.edges){ const ok=e.o.some(o=>o.d<=S.diff); for(const i of [e.a,e.b]) (ok?open:shut).add(i); }
   const flying=new Set(shift?[...shift.born,...shift.buzz||[]].map(x=>x[0]):[]);
@@ -1198,6 +1224,9 @@ function paint(){
     if(id==S.to||moons.some(m=>"moon:"+m.id==S.to)){ cx.fillStyle="#e6c200"; cx.textAlign="center"; cx.font='13px "Fredoka One",sans-serif'; cx.fillText("TO",x,y-r-12); }
   }
   cx.globalAlpha=1;
+  for(const b of L.boxes){ const [x,y]=scr([b.x,b.y]), w=b.w*cam.z, h=b.h*cam.z, sy=b.sub?b.sub.y*cam.z:h;
+    if(!b.main) cornerIcon(titlePic(boxIcon(b)),x,y,w,sy,cam.z);
+    if(b.sub) cornerIcon(titlePic(boxIcon(b.sub)),x,y+sy,w,h-sy,cam.z); }
   drawMoons();
 }
 /* space left free by the panels */
