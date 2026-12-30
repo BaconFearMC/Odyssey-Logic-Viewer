@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" type="image/png" href="icon/AbilityHealthUp.png">
+<link rel="icon" type="image/png" href="icon/AbilityDownThrow.png">
 <title>Power Moon Logic Graph</title>
 <style>
 /* Fredoka One (SIL Open Font License) */
@@ -493,12 +493,6 @@ function options(expr, difficulty, scen){
   });
 }
 
-/* story areas with one door in and another out. The saves draw each room on a single door's nodes
-   (near = where you arrive, far = where you leave), so both real doors have to lead to those nodes */
-const P0="SandWorldPyramid000Stage::entrance::pyramid01::", P1="SandWorldPyramid001Stage::entrance::pyramid04::";
-const STORY_DOORS={"SandWorldPyramid000Stage/pyramid01":P0+"sub_near", "SandWorldPyramid000Stage/pyramid02":P0+"sub_far",
-  "SandWorldPyramid001Stage/pyramid03":P1+"sub_near", "SandWorldPyramid001Stage/pyramid04":P1+"sub_far"};
-
 /* raw files -> one compact model (also what the offline snapshot stores) */
 function buildModel(saves, csv){
   const tokens={};
@@ -550,19 +544,25 @@ function buildModel(saves, csv){
   /* doors from entrance_links.csv (every link is a working vanilla door) */
   const door=(a,b,note)=>{ if(nodes[a]&&nodes[b]) edges.push({a,b,o:[{t:[],d:0}],two:0,k:note}); };
   const usable=id=>nodes[id];
+  /* a room with two doors but routes drawn on only one door's nodes: those nodes stand for the whole room.
+     The first door by name leads in (near), the second leads out (far) */
+  const shared={}, inside={}, drawn=new Set(rawEdges.flatMap(e=>[e.from_node_id,e.to_node_id]));
+  for(const l of parseCSV(csv.entrances)) if(deadEnd(l)) (inside[l.sub_stage]=inside[l.sub_stage]||[]).push(l);
+  for(const stage in inside){ const doors=inside[stage].sort((a,b)=>a.sub_entrance_in.localeCompare(b.sub_entrance_in));
+    const used=doors.filter(l=>drawn.has(l.sub_near_node_id)||drawn.has(l.sub_far_node_id));
+    if(doors.length!=2||used.length!=1) continue;
+    shared[stage+"/"+doors[0].sub_entrance_in]=used[0].sub_near_node_id;
+    shared[stage+"/"+doors[1].sub_entrance_in]=used[0].sub_far_node_id; }
   for(const l of parseCSV(csv.entrances)){
     const ice = l.home_stage=="SandWorldHomeStage" && l.sub_stage=="SandWorldPressExStage";
     const alias = ice && l.status=="vanilla" && l.sub_entrance_out=="arijigoku1";
     const hin=l.home_in_node_id, hout=l.home_out_node_id, near=l.sub_near_node_id, far=l.sub_far_node_id;
-    const story=STORY_DOORS[l.sub_stage+"/"+l.sub_entrance_in];
+    const story=shared[l.sub_stage+"/"+l.sub_entrance_in];
     if(story){ door(hin, story, "door"); door(story, hin, "exit"); continue; }
     if(!alias && usable(hin)) door(hin, near, "door");
     if(!alias && !ice && l.home_entrance_out && l.home_entrance_out!=l.home_entrance_in) door(hout, far, "door");
     door(near, hin, "exit"); door(far, deadEnd(l)?hin:hout, "exit");
   }
-  /* Snow: from Scenario 2 the race entrance no longer waits on The Gusty Barrier */
-  const sa="SnowWorldTownZone::start", sb="SnowWorldTownStage::entrance::RaceEntrance::home_in";
-  if(nodes[sa]&&nodes[sb]) edges.push({a:sa,b:sb,o:[{t:[],d:0,sc:[2,3,4,5]}],two:0,k:"door"});
   /* warp paintings */
   for(const p of parseCSV(csv.paintings)){
     if(p.status=="excluded") continue;
