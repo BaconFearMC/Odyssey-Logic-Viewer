@@ -581,6 +581,18 @@ function buildModel(saves, csv){
     return {id:m.moon_id, name:m.moon_name, kingdom:m.kingdom, stage:m.stage, from, o,
       multi: String(m.shine_info_is_grand).toLowerCase()=="true", rock: String(m.shine_info_is_moon_rock).toLowerCase()=="true"};
   });
+  /* a room with no doors of its own whose routes join just one other room is part of that room (a second stage file
+     for the same place), so the graph draws the two in one box */
+  const doors=new Set(parseCSV(csv.entrances).flatMap(l=>[l.home_stage,l.sub_stage])), near={};
+  for(const e of edges){ if(e.k!="route") continue; const a=nodes[e.a].stage, b=nodes[e.b].stage; if(a==b) continue;
+    (near[a]=near[a]||new Set()).add(b); (near[b]=near[b]||new Set()).add(a); }
+  for(const stage in near){ const [host]=near[stage]; if(doors.has(stage)||near[stage].size!=1||!doors.has(host)) continue;
+    const mine=Object.keys(nodes).filter(i=>nodes[i].stage==stage), theirs=Object.keys(nodes).filter(i=>nodes[i].stage==host&&pos[i]);
+    const low=(ids,k)=>Math.min(...ids.map(i=>pos[i][k])), placed=mine.filter(i=>pos[i]);
+    if(placed.length&&theirs.length){ const dx=low(theirs,0)-low(placed,0), dy=Math.max(...theirs.map(i=>pos[i][1]))+160-low(placed,1);
+      for(const i of placed) pos[i]=[pos[i][0]+dx,pos[i][1]+dy]; }
+    for(const i of mine) nodes[i].box=host;
+    if(roomName[stage]&&roomName[host]) roomName[stage]={...roomName[stage],name:roomName[host].name}; }
   const embedded={}; for(const r of parseCSV(csv.embedded)) embedded[r.embedded_stage]=r.parent_stage;
   return {tokens,nodes,edges,moons,pos,rooms:roomName,unrouted:Object.values(unrouted),embedded,savedAt};
 }
@@ -804,7 +816,7 @@ function layout(kingdom){
   for(const e of M.edges){ used.add(e.a); used.add(e.b); }
   for(const m of M.moons) used.add(m.from);
   const groups={};
-  for(const id in M.nodes){ const n=M.nodes[id]; if(pageOf(n)!=kingdom||!used.has(id)) continue; (groups[n.stage]=groups[n.stage]||[]).push(id); }
+  for(const id in M.nodes){ const n=M.nodes[id]; if(pageOf(n)!=kingdom||!used.has(id)) continue; const at=n.box||n.stage; (groups[at]=groups[at]||[]).push(id); }
   const main=kingdom=="Deep Woods"?DEEP[0]:OLV.MAIN[kingdom];
   const boxes=Object.entries(groups).map(([stage,ids])=>{
     const p={}; const have=ids.filter(i=>M.pos[i]);
