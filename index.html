@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" type="image/png" href="icon/AbilitySpinThrow.png">
+<link rel="icon" type="image/png" href="icon/AbilityDownThrow.png">
 <title>Power Moon Logic Graph</title>
 <style>
 /* Fredoka One (SIL Open Font License) */
@@ -382,7 +382,8 @@ body.kit #left{width:600px}
 #hideLeft summary{cursor:pointer;padding:4px 0;font-weight:700}
 #hideLeft details .check{margin:3px 0 3px 14px}
 #scenRow{flex-wrap:wrap;gap:4px;justify-content:flex-start}
-#scenRow button{flex:0 0 auto;min-width:34px;padding:3px 8px}
+#scenRow button{flex:0 0 auto;min-width:34px;padding:3px 8px;display:flex;align-items:center;justify-content:center;gap:3px}
+#scenRow img{width:18px;height:18px;object-fit:contain}
 .hi img{width:22px;height:22px;object-fit:contain}
 .hi u{position:absolute;top:50%;transform:translateY(-50%);left:0;right:0;text-align:center;text-decoration:none;font-size:8px;background:none;color:var(--gold);text-shadow:0 0 3px #000,0 0 2px #000}
 .hi img[alt="Any Cap Throw"]{width:44px;height:24px;object-fit:cover}
@@ -768,7 +769,7 @@ async function load(){
   M.moons.sort((a,b)=>at(a)-at(b));
   M.tokens.HealthUp={name:"Health Up",type:"ability",pre:""};
   if(M.tokens.SingleJump) M.tokens.SingleJump.name="Single Jump";
-  G=OLV.prepare(M);
+  (applyScenarios(M), G=OLV.prepare(M));
   return failed;
 }
 
@@ -1430,6 +1431,7 @@ function solve(){
 /* every scenario number the saves mention for a kingdom */
 const scenCache={};
 function scenariosOf(k){
+  if(validScen(k)) return validScen(k);
   if(!scenCache[k]){ const set=new Set(), add=o=>(o.sc||[]).forEach(x=>set.add(x));
     for(const e of M.edges) if(M.nodes[e.a].kingdom==k) e.o.forEach(add);
     for(const m of M.moons) if(m.kingdom==k) m.o.forEach(add);
@@ -1448,7 +1450,7 @@ const byScen=(a,b)=>firstScen(a)-firstScen(b)||a.d-b.d;
 /* which scenarios of the target kingdom a whole route works in */
 function routeScen(a,k,ctx){
   const all=scenariosOf(k), have=new Set(a.atoms); if(OLV.THROWS.some(t=>have.has(t))) have.add("AnyThrow");
-  let live=all, first=0, blocked=false;
+  let live=all, first=0, blocked=false, stray=null;
   for(const s of a.steps){
     const from=M.nodes[s.from]; if(!from||from.kingdom!=k) continue;
     const moon=s.to=="goal"?targetMoon():null;
@@ -1456,10 +1458,11 @@ function routeScen(a,k,ctx){
     const ok=opts.filter(o=>o.d<=a.d&&OLV.atomsOf(M,o,ctx).every(x=>x[0]=="@"||have.has(x)));
     if(!ok.length||ok.some(o=>!o.sc)) continue;
     const here=new Set(ok.flatMap(o=>o.sc));
+    if(![...here].some(n=>all.includes(n))){ stray=[...here]; continue; }
     first=Math.max(first,Math.min(...here));
     live=live.filter(n=>here.has(n)); if(!live.length) blocked=true;
   }
-  a.sc=blocked?[]:live; a.first=(blocked?first:live[0])||1; a.change=blocked;
+  a.sc=blocked?[]:stray||live; a.first=(blocked?first:live[0])||1; a.change=blocked;
 }
 /* scenario numbers that open exactly the same paths only need searching once */
 function scenPasses(k){
@@ -1588,13 +1591,40 @@ function showNode(){
 
 /* ---- controls ---- */
 function tab(t){ document.body.dataset.tab=t; document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on",b.dataset.tab==t)); }
+/* scenario button names per kingdom, in scenario-number order ("" = DNA), from the Scenarios sheet */
+const SCEN_NAMES=Object.fromEntries(Object.entries({
+  Cap:",,Post-game,Moon Rock", Cascade:"First Visit,,Post-game,Moon Rock", Sand:"First Visit,Night,,Post-game,Moon Rock",
+  Wooded:"First Visit,Post-Spewart,,Post-game,Moon Rock", Lake:"First Visit,,Post-game,Moon Rock", Cloud:",,Post-game,Moon Rock",
+  Lost:",,Post-game,Moon Rock", Metro:"Night,Day,Festival,,Post-game,,,Moon Rock", Seaside:"First Visit,,Post-game,Moon Rock",
+  Snow:"First Visit,,Post-game,Moon Rock", Luncheon:"First Visit,Post-Meat,,Post-game,,,,Moon Rock", Ruined:"First Visit,,Post-game,Moon Rock",
+  "Bowser's":"First Visit,,Post-game,Moon Rock", Moon:",Post-game,Moon Rock", Mushroom:",Post-game,Post-game"
+}).map(([k,v])=>[k+" Kingdom",v.split(",")]));
+const SCEN_ICON={"First Visit":"firstvisit","Post-Spewart":"capturepoisonpiranhaplant","Post-Meat":"capturemeat","Post-game":"multimoon","Moon Rock":"badge-moon-rock",
+  Night:"capturesherm",Day:"AbilityNPCTalking",Festival:"pauline"};
+/* used until the named file exists; with neither, only the number shows */
+const SCEN_FALLBACK={multimoon:"badge-world-peace"};
+function scenFace(k,n){
+  const name=(SCEN_NAMES[k]||[])[n-1], i=SCEN_ICON[name]; if(!i) return String(n);
+  const alt=SCEN_FALLBACK[i];
+  return `<img src="${BASE}icon/${i}.png" alt="" onerror="${alt?`this.onerror=()=>this.remove();this.src='${BASE}icon/${alt}.png'`:"this.remove()"}">${n}`;
+}
+/* scenarios that are not DNA; null for kingdoms the sheet does not list */
+const validScen=k=>SCEN_NAMES[k]?SCEN_NAMES[k].flatMap((name,i)=>name?[i+1]:[]):null;
+const NO_SCEN_BUTTONS=["Mushroom Kingdom","Dark Side","Darker Side"];
+/* drop DNA numbers from every method; one tagged only with DNA numbers is left as it is */
+function applyScenarios(M){
+  const trim=k=>o=>{ const v=validScen(k); if(!v||!o.sc) return; const keep=o.sc.filter(n=>v.includes(n)); if(keep.length) o.sc=keep; };
+  for(const e of M.edges) e.o.forEach(trim(M.nodes[e.a].kingdom));
+  for(const m of M.moons) m.o.forEach(trim(m.kingdom));
+}
+const scenTitle=(k,n)=>{ const name=(SCEN_NAMES[k]||[])[n-1]; return name?`Scenario ${n}: ${name}`:""; };
 function setKingdom(k,quiet){
   if(M&&k!=S.kingdom) startMorph();
   S.kingdom=k; layout(k); syncKit();
   document.querySelectorAll("#kingdoms button").forEach(b=>b.classList.toggle("on",b.dataset.k==k));
-  const sc=new Set(); for(const e of M.edges) if(pageOf(M.nodes[e.a])==k) e.o.forEach(o=>(o.sc||[]).forEach(x=>sc.add(x)));
-  $("#scen").innerHTML='<option value="0">Any</option>'+[...sc].sort((a,b)=>a-b).map(n=>`<option>${n}</option>`).join("");
-  { const sel=$("#scen"), row=$("#scenRow"), paintRow=()=>{ row.innerHTML=[...sel.options].map(o=>`<button data-scen="${o.value}" class="${o.value==sel.value?"on":""}" aria-pressed="${o.value==sel.value}">${o.text}</button>`).join(""); };
+  const rk=realKingdom(k), shown=NO_SCEN_BUTTONS.includes(rk)?[]:validScen(rk)||[];
+  $("#scen").innerHTML='<option value="0">Any</option>'+shown.map(n=>`<option>${n}</option>`).join("");
+  { const sel=$("#scen"), row=$("#scenRow"), paintRow=()=>{ row.innerHTML=[...sel.options].map(o=>`<button data-scen="${o.value}" class="${o.value==sel.value?"on":""}" aria-pressed="${o.value==sel.value}" title="${scenTitle(realKingdom(k),+o.value)}" aria-label="${scenTitle(realKingdom(k),+o.value)||o.text}">${+o.value?scenFace(realKingdom(k),+o.value):o.text}</button>`).join(""); };
     $("#scenBox").hidden=sel.options.length<2; paintRow();
     row.onclick=e=>{ const b=e.target.closest("[data-scen]"); if(!b||b.dataset.scen==sel.value) return; sel.value=b.dataset.scen; paintRow(); sel.onchange(); }; }
   if(!quiet){ S.from=null; S.to=null; S.node=null; solve(); fit(); }
