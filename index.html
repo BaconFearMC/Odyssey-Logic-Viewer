@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" type="image/png" href="icon/AbilityNeutralThrow.png">
+<link rel="icon" type="image/png" href="icon/AbilityDownThrow.png">
 <title>Power Moon Logic Graph</title>
 <style>
 /* Fredoka One (SIL Open Font License) */
@@ -390,9 +390,9 @@ body.kit #left{width:600px}
 .alsoreach>b{flex:1 0 100%;color:var(--gold)}
 .alsoreach .way{border:1px solid #fff3;border-radius:6px;padding:3px 6px}.alsoreach .way>small{display:block;text-transform:capitalize}
 .alsoreach .way .chips{flex-wrap:nowrap;gap:2px}.alsoreach .way img{width:32px;height:32px;object-fit:contain}
-#scenRow button,#scenRow .ghost{flex:0 1 66px;min-width:0;height:44px;padding:3px;display:flex;align-items:center;justify-content:center;transform-origin:0 0}
+.artScen button,#scenRow button,#scenRow .ghost{flex:0 1 66px;min-width:0;height:44px;padding:3px;display:flex;align-items:center;justify-content:center;transform-origin:0 0}
 #scenRow .ghost{position:absolute;box-sizing:border-box;pointer-events:none}
-#scenRow img{width:32px;height:32px;max-width:100%;object-fit:contain}
+.artScen img,#scenRow img{width:32px;height:32px;max-width:100%;object-fit:contain}
 .hi img{width:22px;height:22px;object-fit:contain}
 .hi u{position:absolute;top:50%;transform:translateY(-50%);left:0;right:0;text-align:center;text-decoration:none;font-size:8px;background:none;color:var(--gold);text-shadow:0 0 3px #000,0 0 2px #000}
 .hi img[alt="Any Cap Throw"]{width:44px;height:24px;object-fit:cover}
@@ -664,6 +664,10 @@ function owns(kit,a){
 /* a row that asks for Paintings to get to a painting means using it: from there the only way on is through the painting */
 const intoPainting=(M,to,e,o)=>e.k=="route"&&o.t.includes("Paintings")&&!!M.nodes[to]&&M.nodes[to].type=="stage_change";
 
+/* the loading zones Come and Go are paintings themselves */
+const paintingZone=(M,id)=>!!M.nodes[id]&&/^Stage Change (Come|Go)\b/i.test(M.nodes[id].name);
+const asPainting=o=>({...o,t:[...new Set([...o.t,"Paintings"])]});
+
 /* every node you can stand on from `start` with exactly this kit */
 function reach(G,start,kit,ctx){
   const M=G.M, seen=new Set([start]), prev={}, q=[start]; const deferred=new Map();
@@ -715,7 +719,7 @@ function needs(G,start,target,ctx,limit){
   const heap=[]; const less=(a,b)=>a.c-b.c||a.d-b.d||a.len-b.len;
   const push=x=>{ heap.push(x); let i=heap.length-1; while(i){ const p=(i-1)>>1; if(less(heap[i],heap[p])>=0) break; [heap[i],heap[p]]=[heap[p],heap[i]]; i=p; } };
   const pop=()=>{ const top=heap[0], last=heap.pop(); if(heap.length){ heap[0]=last; let i=0; for(;;){ let l=2*i+1,r=l+1,s=i; if(l<heap.length&&less(heap[l],heap[s])<0)s=l; if(r<heap.length&&less(heap[r],heap[s])<0)s=r; if(s==i)break; [heap[i],heap[s]]=[heap[s],heap[i]]; i=s; } } return top; };
-  const done={}, cache=new Map();
+  const done={}, cache=new Map(), painted=new Map();
   const optMask=o=>{ let v=cache.get(o); if(v===undefined){ v=mask(atomsOf(M,o,ctx)); cache.set(o,v); } return v; };
   push({node:start,m:0n,c:0,d:0,len:0,p:null});
   let pops=0, truncated=false; const found=[];
@@ -729,8 +733,10 @@ function needs(G,start,target,ctx,limit){
     list.push(L);
     if(L.node==goal){ found.push(L); if(found.length>=limit){truncated=true;break;} continue; }
     if(found.some(x=>sub(x.m,L.m))) continue;
-    const step=(to,e,o)=>{
-      const m=clean(L.m|optMask(o)), warp=intoPainting(M,to,e,o);
+    const step=(to,e,plain)=>{
+      let o=plain;
+      if(to==goal&&paintingZone(M,to)){ o=painted.get(plain); if(!o) painted.set(plain,o=asPainting(plain)); }
+      const m=clean(L.m|optMask(o)), warp=intoPainting(M,to,e,plain);
       if((done[to]||[]).some(x=>sub(x.m,m))) return;
       push({node:to,m,c:count(m),d:Math.max(L.d,o.d),len:L.len+1,p:L,e,o,warp});
     };
@@ -747,7 +753,7 @@ function pathFrom(r,start,to,kitAtoms){
   const steps=[]; for(let x=to;x!=start && r.prev[x];x=r.prev[x].from){ const p=r.prev[x]; steps.unshift({from:p.from,to:x,k:p.e.k,o:p.o,d:p.o.d}); }
   return steps;
 }
-return {FIXED,owns,DIFF,THROWS,MAIN,KINGDOMS,parseCSV,dnf,options,buildModel,prepare,kingdomStart,closeTokens,atomsOf,reach,moonOk,needs,pathFrom};
+return {FIXED,paintingZone,asPainting,owns,DIFF,THROWS,MAIN,KINGDOMS,parseCSV,dnf,options,buildModel,prepare,kingdomStart,closeTokens,atomsOf,reach,moonOk,needs,pathFrom};
 })();
 
 </script>
@@ -807,6 +813,7 @@ const DOOR_NAME={
   "CityWorldHomeStage::entrance::shop_coin":"Crazy Cap Store Coin Shop",
   "CityWorldHomeStage::entrance::shop_corect":"Crazy Cap Store Regionals Shop"};
 function nodeName(id){
+  if(id==DEEP_START) return "Deep Woods Start";
   const door=DOOR_NAME[id.replace(/::home_(in|out)$/,"")];
   if(door) return (M.nodes[id]&&M.nodes[id].dead?"Door: ":id.endsWith("::home_in")?"Entrance: ":"Exit: ")+door;
   if(id.startsWith("moon:")) return G.moonById[id.slice(5)].name;
@@ -1130,7 +1137,7 @@ function zoneSide(id){
     text:over?where(id)+" overworld":"Inside "+where(id)};
 }
 function menuMoon(m){ const c=moonSprite(m.kingdom); return `<span class="mi">${c?`<img src="${c.toDataURL()}" alt="">`:""}</span>`; }
-const iconName=n=>n.type=="checkpoint"?"infocheckpoint":n.type.endsWith("entrance")?"infosubarea"
+const iconName=n=>n===M.nodes[DEEP_START]?"AbilityJump":n.type=="checkpoint"?"infocheckpoint":n.type.endsWith("entrance")?"infosubarea"
     :n.type=="stage_start"&&n.stage==OLV.MAIN[n.kingdom]?"AbilityJump"
     :/^Stage Change (Come|Go)\b/i.test(n.name)?"AbilityPaintings"
     :/^Moon Rock\b/i.test(n.name)?"badge-moon-rock"
@@ -1429,10 +1436,12 @@ function solve(){
       return draw();
     }
     const moon=S.to.startsWith("moon:")?G.moonById[S.to.slice(5)]:null;
-    const o=moon?OLV.moonOk(G,moon,r,S.kit,ctx):r.seen.has(S.to);
+    const paint=!moon&&OLV.paintingZone(M,S.to)&&!ctx.hide.has("Paintings");
+    const o=moon?OLV.moonOk(G,moon,r,S.kit,ctx):r.seen.has(S.to)&&(!paint||S.kit.has("Paintings"));
     if(o){
       const steps=OLV.pathFrom(r,start,moon?moon.from:S.to).map(s=>({...s,atoms:OLV.atomsOf(M,s.o,ctx)}));
       if(moon) steps.push({from:moon.from,to:"goal",k:"moon",atoms:OLV.atomsOf(M,o,ctx),d:o.d});
+      const last=steps[steps.length-1]; if(paint&&last) last.atoms=[...new Set([...last.atoms,"Paintings"])];
       const a={atoms:[...new Set(steps.flatMap(s=>s.atoms))],d:Math.max(0,...steps.map(s=>s.d)),steps}; routeScen(a,ctx.scenKingdom,ctx);
       S.result={alts:[a]};
       return renderRoutes(head+`<div class="note" style="color:var(--casual)">Shortest route:</div>`);
@@ -1588,7 +1597,7 @@ function renderRoutes(head,keepView){
   });
   const cols=gap?[[...new Set(alts.map(a=>a.d))]]:columnsOf([...new Set(alts.map(a=>a.d))],d=>alts.filter(a=>a.d==d).length);
   $("#out").innerHTML=head+besidesLine(common)+`<div class="cols" data-n="${cols.length}">${cols.map(c=>`<div>${cards.filter((_,i)=>c.includes(alts[i].d)).join("")}</div>`).join("")}</div>`+easierSlot();
-  wireEasier(); headVideo();
+  placeArtPick(); wireEasier(); headVideo();
   if(!keepView){ const st=routeSteps(); if(st.length){ fit(st.flatMap(s=>[s.from,s.to])); } }
   draw();
 }
@@ -1608,7 +1617,7 @@ function showNode(){
     return `${level}<div class="method ${OLV.DIFF[o.d]}">${extra?`<div class="mhead">${extra}</div>`:""}<div class="mbody">${rest(atoms(o),common)}</div></div>`; }).join(""); };
   const moons=(G.moonsAt[id]||[]).map(m=>`<div class="card" data-moon="${esc(m.id)}">${esc(m.name)}${m.o.some(o=>methodVideos(m,o).length)?"":videoChip(videosFor(m),m)}${m.o.length?opts(m.o,m):"<small>No route yet</small>"}</div>`).join("");
   const soonest=x=>Math.min(...x.e.o.map(firstScen));
-  const ways=(G.adj[id]||[]).filter(x=>M.nodes[x.to]&&!hidden(x.to)).sort((a,b)=>soonest(a)-soonest(b)).map(x=>`<div class="card" data-node="${esc(x.to)}">&rarr; ${esc(nodeName(x.to))}<small>${esc(where(x.to))}</small>${opts(x.e.o)}</div>`).join("");
+  const ways=(G.adj[id]||[]).filter(x=>M.nodes[x.to]&&!hidden(x.to)).sort((a,b)=>soonest(a)-soonest(b)).map(x=>`<div class="card" data-node="${esc(x.to)}">&rarr; ${esc(nodeName(x.to))}<small>${esc(where(x.to))}</small>${opts(OLV.paintingZone(M,x.to)?x.e.o.map(OLV.asPainting):x.e.o)}</div>`).join("");
   $("#out").innerHTML=`<h2>${esc(nodeName(id))}</h2><div class="note">${esc(where(id))}</div><div class="row"><button data-from="${esc(id)}">Start here</button><button data-to="${esc(id)}">Go here</button></div>
     ${moons?"<h2>Moons here</h2>"+moons:""}<h2>Ways out</h2>${ways||'<div class="note">None.</div>'}`;
   if(innerWidth<=860) tab("results");
@@ -1626,8 +1635,11 @@ const SCEN_NAMES=Object.fromEntries(Object.entries({
 }).map(([k,v])=>[k+" Kingdom",v.split(",")]));
 const SCEN_ICON={"First Visit":"firstvisit","Post-Spewart":"capturepoisonpiranhaplant","Post-Meat":"capturemeat","Post-game":"multimoon","Moon Rock":"badge-moon-rock",
   Night:"captureknucklotecsfist",Day:"AbilityNPCTalking",Festival:"pauline"};
+const scenIcon=(k,name)=>k=="Metro Kingdom"&&name=="Night"?"capturesherm":SCEN_ICON[name];
+/* what a button shows: two kingdoms' buttons are the same button only when this matches */
+const scenKey=(k,n)=>{ const name=(SCEN_NAMES[k]||[])[n-1]; return scenIcon(k,name)||name||n; };
 function scenFace(k,n){
-  const name=(SCEN_NAMES[k]||[])[n-1], i=SCEN_ICON[name]; if(!i) return String(n);
+  const i=scenIcon(k,(SCEN_NAMES[k]||[])[n-1]); if(!i) return String(n);
   return `<img src="${BASE}icon/${i}.png" alt="" onerror="this.replaceWith('${n}')">`;
 }
 /* the buttons split and merge between kingdoms. One that both pages have (Post-game, say) stays and slides to its new place;
@@ -1687,15 +1699,18 @@ function solveArt(moon,head,start,ctx){
   const run=(from,to,cx)=>{ let n=tiered(from,cx,to); if(!n.alts.length) n=tiered(from,{...cx,trips:true},to); truncated=n.truncated; return n.alts; };
   if(!there) alts=run(start,moon.from,c);
   else{
-    const from=OLV.kingdomStart(M,k), access=Object.keys(M.tokens).filter(t=>M.tokens[t].type=="kingdom"&&M.tokens[t].name.startsWith(k));
-    c={...ctx,home:k,scenKingdom:k,scen:0,access:new Set([...ctx.access,...access])};
+    const home=OLV.kingdomStart(M,k), from=S.artFrom&&M.nodes[S.artFrom]&&M.nodes[S.artFrom].kingdom==k?S.artFrom:home, access=Object.keys(M.tokens).filter(t=>M.tokens[t].type=="kingdom"&&M.tokens[t].name.startsWith(k));
+    const shown=NO_SCEN_BUTTONS.includes(k)?[]:validScen(k)||[], scen=shown.includes(S.artScen)?S.artScen:0;
+    S.artK=k; if(node) fillArtPick(k,shown,scen,home,from);
+    c={...ctx,home:k,scenKingdom:k,scen,access:new Set([...ctx.access,...access])};
     where2=node?`To ${nodeName(node)} and collect, from ${nodeName(from)}`:`No spot is marked in ${k} yet, so only the collecting moves are shown`;
     const routes=node?run(from,node,c):[{atoms:[],d:0,steps:[]}];
     for(const r of routes) for(const o of moon.o){
       if(o.d>c.maxDiff||(o.death&&!c.death)) continue;
       const last=OLV.atomsOf(M,o,c).filter(x=>x[0]!="@"&&!x.startsWith("KingdomAccess_"));
-      const a={atoms:[...new Set([...r.atoms,...last])],d:Math.max(r.d,o.d),steps:[...r.steps,{from:node||from,to:"goal",k:"moon",atoms:last,d:o.d}]};
-      routeScen(a,k,c); alts.push(a);
+      const a={atoms:[...new Set([...r.atoms,...last])],d:Math.max(r.d,o.d),steps:r.steps};
+      routeScen(a,k,c); /* the trip only: the Moon's own scenario numbers belong to Dark Side */
+      a.steps=[...r.steps,{from:node||from,to:"goal",k:"moon",atoms:last,d:o.d}]; alts.push(a);
     }
     const seen=[];
     alts=alts.sort(routeOrder).filter(a=>{ const have=new Set(a.atoms); if(OLV.THROWS.some(t=>have.has(t))) have.add("AnyThrow");
@@ -1712,8 +1727,22 @@ function solveArt(moon,head,start,ctx){
   } else if(truncated) note+=`<div class="note">Leanest options shown.</div>`;
   if(there&&token) for(const a of alts) a.atoms=[...a.atoms,token];
   S.result={alts};
-  if(!alts.length){ $("#out").innerHTML=head+tabs+note+`<div class="note">No route found. Try harder logic.</div>`; headVideo(); return draw(); }
+  if(!alts.length){ $("#out").innerHTML=head+tabs+note+`<div class="note">No route found. Try harder logic.</div>`; placeArtPick(); headVideo(); return draw(); }
   renderRoutes(head+tabs+note);
+}
+/* one picker, kept between redraws so its search menu is only wired once */
+let artPick=null;
+function fillArtPick(k,shown,scen,home,from){
+  const q=s=>artPick.querySelector(s), input=q("input");
+  q(".artScenBox").hidden=!shown.length;
+  q(".artScen").innerHTML=[0,...shown].map(n=>`<button data-artscen="${n}" class="${n==scen?"on":""}" aria-pressed="${n==scen}" title="${n?scenTitle(k,n):"Any"}" aria-label="${n?scenTitle(k,n):"Any"}">${n?scenFace(k,n):"Any"}</button>`).join("");
+  input.value=from==home?"":nodeName(from); input.placeholder=nodeName(home)+" (default)";
+}
+function placeArtPick(){ const tabs=$("#out .artTabs"); if(tabs&&S.art=="there"&&targetMoon()?.o.some(o=>(o.n||[]).some(id=>M.nodes[id]))) tabs.after(artPick); }
+function buildArtPick(){
+  artPick=document.createElement("div");
+  artPick.innerHTML=`<div class="field artScenBox"><label>Scenario</label><div class="row artScen" role="group" aria-label="Scenario"></div></div><div class="field"><label for="artFrom">From</label><input type="text" id="artFrom" autocomplete="off"><div class="drop"></div></div>`;
+  $("#out").append(artPick); search(artPick.querySelector("input"),"art"); artPick.remove();
 }
 /* scenarios that are not DNA; null for kingdoms the sheet does not list */
 const validScen=k=>SCEN_NAMES[k]?SCEN_NAMES[k].flatMap((name,i)=>name?[i+1]:[]):null;
@@ -1731,14 +1760,15 @@ function setKingdom(k,quiet){
   document.querySelectorAll("#kingdoms button").forEach(b=>b.classList.toggle("on",b.dataset.k==k));
   const rk=realKingdom(k), shown=k=="Deep Woods"||NO_SCEN_BUTTONS.includes(rk)?[]:validScen(rk)||[];
   $("#scen").innerHTML='<option value="0">Any</option>'+shown.map(n=>`<option>${n}</option>`).join("");
-  { const sel=$("#scen"), row=$("#scenRow"), paintRow=()=>{ morphScen(row,[...sel.options].map(o=>`<button data-scen="${o.value}" data-key="${+o.value?(SCEN_NAMES[realKingdom(k)]||[])[o.value-1]||o.value:"Any"}" class="${o.value==sel.value?"on":""}" aria-pressed="${o.value==sel.value}" title="${scenTitle(realKingdom(k),+o.value)}" aria-label="${scenTitle(realKingdom(k),+o.value)||o.text}">${+o.value?scenFace(realKingdom(k),+o.value):o.text}</button>`).join("")); };
+  { const sel=$("#scen"), row=$("#scenRow"), paintRow=()=>{ morphScen(row,[...sel.options].map(o=>`<button data-scen="${o.value}" data-key="${+o.value?scenKey(realKingdom(k),+o.value):"Any"}" class="${o.value==sel.value?"on":""}" aria-pressed="${o.value==sel.value}" title="${scenTitle(realKingdom(k),+o.value)}" aria-label="${scenTitle(realKingdom(k),+o.value)||o.text}">${+o.value?scenFace(realKingdom(k),+o.value):o.text}</button>`).join("")); };
     paintRow(); $("#scenBox").hidden=sel.options.length<2;
     row.onclick=e=>{ const b=e.target.closest("[data-scen]"); if(!b||b.dataset.scen==sel.value) return; sel.value=b.dataset.scen; paintRow(); sel.onchange(); }; }
   if(!quiet){ S.from=null; S.to=null; S.node=null; solve(); fit(); }
 }
 function choose(which,id){
+  if(which=="art"){ S.artFrom=id; return solve(); }
   stopFly(); let from={...cam};
-  S[which]=id; const k=pageOfId(id); if(which=="to") S.art="here";
+  S[which]=id; const k=pageOfId(id); if(which=="to"){ S.art="here"; S.artFrom=null; S.artScen=0; }
   if(which=="to"&&k!=S.kingdom){ setKingdom(k,true); fit(); from={...cam}; }
   solve(); if(!S.result) fit([S.to&&!S.to.startsWith("moon:")?S.to:startNode()]);
   fly(from);
@@ -1759,7 +1789,7 @@ function search(input,which){
     const item=(id,name,sub,icon)=>{ const x=name.match(/^(Entrance|Exit|Door|Far end): (.*)$/);
       return `<div data-id="${esc(id)}">${icon}<span>${x?`<em class="${x[1].toLowerCase()}">${x[1]}</em> ${esc(x[2])}`:esc(name)}<small>${esc(sub)}</small></span></div>`; };
     const moons=which=="to"?M.moons.filter(m=>pageOf(m)==S.kingdom&&hit(m.name)).map(m=>item("moon:"+m.id,m.name,stageName(m.stage),menuMoon(m))):[];
-    const spots=places(S.kingdom).filter(id=>hit(nodeName(id)+" "+where(id))).map(id=>{ const z=zoneSide(id); return item(id,nodeName(id),z?z.text:where(id),menuIcon(id)+(z?z.icon:"")); });
+    const spots=places(which=="art"?S.artK:S.kingdom).filter(id=>hit(nodeName(id)+" "+where(id))).map(id=>{ const z=zoneSide(id); return item(id,nodeName(id),z?z.text:where(id),menuIcon(id)+(z?z.icon:"")); });
     drop.innerHTML=(moons.length?`<b>Moons</b>`+moons.join(""):"")+(spots.length?`<b>Places</b>`+spots.join(""):"");
     drop.style.display=moons.length||spots.length?"block":"none"; if(all===true) drop.scrollTop=0; place();
   };
@@ -1923,12 +1953,12 @@ function wire(){
       {opacity:0,transform:`perspective(700px) translateX(${i%2?70:-70}px) rotateY(${i%2?-35:35}deg) scale(.9)`},
       {opacity:1,transform:"perspective(700px) translateX(0)"}],{duration:650,delay:i*60,fill:"backwards",easing:"cubic-bezier(.25,1.3,.4,1)"})); };
   $("#cog").onclick=()=>{ const open=$("#debug").hidden; $("#debug").hidden=!open; $("#debug").style.top=$("#top").getBoundingClientRect().bottom+6+"px"; $("#cog").setAttribute("aria-expanded",open); };
-  search($("#from"),"from"); search($("#to"),"to");
+  search($("#from"),"from"); search($("#to"),"to"); buildArtPick();
   const mode=m=>{ S.mode=m; $("#modeNeeds").classList.toggle("on",m=="needs"); $("#modeKit").classList.toggle("on",m=="kit"); $("#kitBox").hidden=m!="kit"; $("#deathBox").hidden=m=="kit"; document.body.classList.toggle("kit",m=="kit"); solve(); fit(); };
   $("#modeNeeds").onclick=()=>mode("needs"); $("#modeKit").onclick=()=>mode("kit"); $("#kitBox").hidden=true;
   try{ $("#allMoons").checked=localStorage.getItem("olv-moons")=="1"; }catch(e){}
   $("#allMoons").onchange=()=>{ try{ localStorage.setItem("olv-moons",$("#allMoons").checked?"1":"0"); }catch(e){} draw(); };
-  $("#resetFrom").onclick=()=>{ S.from=null; solve(); };
+  $("#resetFrom").onclick=()=>{ S.from=null; S.artFrom=null; solve(); };
   $("#clear").onclick=()=>{ closeBook(); stopFly(); const was={...cam}; S.to=null; S.from=null; solve(); fit(); fly(was); };
   $("#kitBox").addEventListener("click",e=>{
     const t=e.target.closest("[data-tok]"), all=e.target.closest("[data-set]");
@@ -1942,6 +1972,7 @@ function wire(){
     const q=s=>e.target.closest(s); let x;
     if(x=q("[data-video]")) return openVideos(x.dataset.video.split(","),G.moonById[x.dataset.vmoon]);
     if(x=q("[data-art]")){ S.art=x.dataset.art; dropBook(); return solve(); }
+    if(x=q("[data-artscen]")){ S.artScen=+x.dataset.artscen; return solve(); }
     if(x=q("[data-step]")){ const s=routeSteps()[+x.dataset.step]; fit([s.from,s.to==="goal"?s.from:s.to]); return; }
     if(x=q("[data-from]")) return choose("from",x.dataset.from);
     if(x=q("[data-to]")) return choose("to",x.dataset.to);
