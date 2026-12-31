@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" type="image/png" href="icon/AbilityDownThrow.png">
+<link rel="icon" type="image/png" href="icon/AbilitySpinThrow.png">
 <title>Power Moon Logic Graph</title>
 <style>
 /* Fredoka One (SIL Open Font License) */
@@ -382,6 +382,7 @@ body.kit #left{width:600px}
 #hideLeft summary{cursor:pointer;padding:4px 0;font-weight:700}
 #hideLeft details .check{margin:3px 0 3px 14px}
 #scenRow{position:relative;gap:4px}
+#scenBox:not([hidden]){display:flow-root}
 .artTabs{margin:6px 0}
 .artTabs button{display:flex;align-items:center;justify-content:center;gap:8px;padding:4px 8px;white-space:normal}
 .artTabs button.on{background:var(--gold-light);border-color:var(--gold);color:var(--text)}
@@ -971,8 +972,8 @@ const onScreen=p=>({boxes:p.boxes.map(b=>{ const [x,y]=scr([b.x,b.y]); return {.
   icons:Object.fromEntries(Object.entries(p.icons).map(([k,list])=>[k,list.map(placeIcon)]))});
 /* one travelling icon: the kingdom's own picture (no subarea badge), or the plain shape a place normally has */
 function drawMover(p,x,y,size,r){
-  const img=p.moon?moonSprite(p.moon.kingdom):infoIcon(p.node);
-  if(p.moon){ if(img) cx.drawImage(img,x-size/2,y-size/2,size,size); return; }
+  if(p.moon) return drawMoonIcon(p.moon,x,y,size);
+  const img=infoIcon(p.node);
   if(img) return drawIcon(img,x,y,size);
   const t=p.node.type; cx.fillStyle=t=="checkpoint"?"#e6c200":t=="stage_start"?"#ff4d5e":t.endsWith("entrance")?"#e0a94a":t=="state_event"?"#b494f0":"#d6d8de";
   cx.strokeStyle="#111"; cx.lineWidth=1.5; cx.beginPath();
@@ -1136,7 +1137,15 @@ function zoneSide(id){
   return {icon:`<span class="mi"><img src="${BASE}icon/${over?"overworld-globe":"infosubarea"}.png" alt="" onerror="this.remove()"></span>`,
     text:over?where(id)+" overworld":"Inside "+where(id)};
 }
-function menuMoon(m){ const c=moonSprite(m.kingdom); return `<span class="mi">${c?`<img src="${c.toDataURL()}" alt="">`:""}</span>`; }
+/* a "Found with ... Art" Moon wears the Kingdom Access its logic asks for, or failing that the kingdom of its marked spot */
+function artIcon(m){
+  if(!/^Found with .+ Art( \d+)?$/.test(m.name)) return null;
+  const token=m.o.flatMap(o=>o.t).find(t=>t.startsWith("KingdomAccess_")&&M.tokens[t]);
+  if(token) return iconFile(token);
+  const node=m.o.flatMap(o=>o.n||[]).find(id=>M.nodes[id]);
+  return node?kingdomIcon(M.nodes[node].kingdom):null;
+}
+function menuMoon(m){ const art=artIcon(m); if(art) return `<span class="mi"><img src="${BASE}icon/${art}.png" alt=""></span>`; const c=moonSprite(m.kingdom); return `<span class="mi">${c?`<img src="${c.toDataURL()}" alt="">`:""}</span>`; }
 const iconName=n=>n===M.nodes[DEEP_START]?"AbilityJump":n.type=="checkpoint"?"infocheckpoint":n.type.endsWith("entrance")?"infosubarea"
     :n.type=="stage_start"&&n.stage==OLV.MAIN[n.kingdom]?"AbilityJump"
     :/^Stage Change (Come|Go)\b/i.test(n.name)?"AbilityPaintings"
@@ -1164,6 +1173,10 @@ function moonSprite(kingdom){
   g.globalCompositeOperation="source-over"; g.drawImage(MOON_LINE,0,0);
   return moonTint[kingdom]=c;
 }
+function drawMoonIcon(m,x,y,size){
+  const art=artIcon(m), i=art?titlePic(art):moonSprite(m.kingdom); if(!i) return;
+  if(art) drawIcon(i,x,y,size); else cx.drawImage(i,x-size/2,y-size/2,size,size);
+}
 function drawMoons(){
   moonHits=[]; if(!$("#allMoons").checked) return;
   if(!rockImg){ rockImg=new Image(); rockImg.onload=draw; rockImg.src=BASE+"icon/badge-moon-rock.png"; }
@@ -1173,7 +1186,7 @@ function drawMoons(){
     ms.forEach((m,i)=>{
       const mx=x+(i%cols-(cols-1)/2)*step, my=y-r-size*2-Math.floor(i/cols)*step;
       cx.globalAlpha=(!m.o.some(o=>o.d<=S.diff)||(S.reach&&!S.reach.seen.has(m.from)))?.3:1;
-      const sp=moonSprite(m.kingdom), sz=size*2.5; if(sp) cx.drawImage(sp,mx-sz/2,my-sz/2,sz,sz);
+      drawMoonIcon(m,mx,my,size*2.5);
       if(m.rock&&rockImg.complete&&rockImg.naturalWidth) drawIcon(rockImg,mx+size*.8,my-size*.8,size*1.35); /* corner chip */
       if("moon:"+m.id==S.to){ cx.beginPath(); cx.arc(mx,my,size*1.3,0,7); cx.strokeStyle="#fff"; cx.lineWidth=2; cx.stroke(); }
       if(named){ cx.textAlign="left"; cx.font='11px "Fredoka One",sans-serif'; cx.lineWidth=3; cx.strokeStyle="rgba(10,10,12,.9)"; cx.strokeText(m.name,mx+size+4,my+4); cx.fillStyle="#fff"; cx.fillText(m.name,mx+size+4,my+4); }
@@ -1669,6 +1682,33 @@ function morphScen(row,html){
     g.animate([{transform:"none",opacity:1},{transform:from(n,o),opacity:0}],{duration:420,easing:"ease-in-out",fill:"forwards"}).onfinish=()=>g.remove();
   });
 }
+/* pages without scenarios: the buttons hop and drop away one by one, then the section folds shut. It unfolds the same way back */
+function stopScen(){
+  const box=$("#scenBox");
+  box.getAnimations({subtree:true}).forEach(a=>a.cancel());
+  box.style.overflow=box.style.pointerEvents="";
+}
+const FOLD="cubic-bezier(.4,0,.2,1)";
+function hideScen(){
+  const box=$("#scenBox"); stopScen();
+  if(box.hidden||calm()||!box.offsetHeight){ box.hidden=true; return; }
+  const btns=[...$("#scenRow").children].filter(b=>!b.classList.contains("ghost"));
+  box.style.overflow="hidden"; box.style.pointerEvents="none";
+  btns.forEach((b,i)=>b.animate([{transform:"none",opacity:1},{transform:"translateY(-7px) scale(1.1)",opacity:1,offset:.3},
+    {transform:`translateY(30px) rotate(${i%2?25:-25}deg) scale(.4)`,opacity:0}],{duration:380,delay:i*55,easing:"ease-in",fill:"forwards"}));
+  const fold=box.animate([{height:box.offsetHeight+"px",opacity:1},{height:"0px",opacity:0}],{duration:360,delay:240+btns.length*55,easing:FOLD,fill:"forwards"});
+  fold.onfinish=()=>{ box.hidden=true; stopScen(); $("#scenRow").innerHTML=""; };
+}
+function showScen(html){
+  const box=$("#scenBox"), row=$("#scenRow"); stopScen();
+  if(!box.hidden) return morphScen(row,html);
+  row.innerHTML=html; box.hidden=false;
+  if(calm()||!box.offsetHeight) return;
+  box.style.overflow="hidden";
+  box.animate([{height:"0px",opacity:0},{height:box.offsetHeight+"px",opacity:1}],{duration:360,easing:FOLD}).onfinish=()=>{ box.style.overflow=""; };
+  [...row.children].forEach((b,i)=>b.animate([{transform:"translateY(30px) scale(.4)",opacity:0},{transform:"none",opacity:1}],
+    {duration:460,delay:180+i*55,easing:"cubic-bezier(.34,1.5,.5,1)",fill:"backwards"}));
+}
 /* the Art Moons also need a spot in another kingdom: list what it takes to get there */
 const isArtMoon=m=>!!m&&m.name.startsWith("Found with Dark Side Art");
 const NO_SCEN_MOON="Arrival at Rabbit Ridge!", NO_BESIDES_MOON="Long Journey's End";
@@ -1760,8 +1800,8 @@ function setKingdom(k,quiet){
   document.querySelectorAll("#kingdoms button").forEach(b=>b.classList.toggle("on",b.dataset.k==k));
   const rk=realKingdom(k), shown=k=="Deep Woods"||NO_SCEN_BUTTONS.includes(rk)?[]:validScen(rk)||[];
   $("#scen").innerHTML='<option value="0">Any</option>'+shown.map(n=>`<option>${n}</option>`).join("");
-  { const sel=$("#scen"), row=$("#scenRow"), paintRow=()=>{ morphScen(row,[...sel.options].map(o=>`<button data-scen="${o.value}" data-key="${+o.value?scenKey(realKingdom(k),+o.value):"Any"}" class="${o.value==sel.value?"on":""}" aria-pressed="${o.value==sel.value}" title="${scenTitle(realKingdom(k),+o.value)}" aria-label="${scenTitle(realKingdom(k),+o.value)||o.text}">${+o.value?scenFace(realKingdom(k),+o.value):o.text}</button>`).join("")); };
-    paintRow(); $("#scenBox").hidden=sel.options.length<2;
+  { const sel=$("#scen"), row=$("#scenRow"), buttons=()=>[...sel.options].map(o=>`<button data-scen="${o.value}" data-key="${+o.value?scenKey(realKingdom(k),+o.value):"Any"}" class="${o.value==sel.value?"on":""}" aria-pressed="${o.value==sel.value}" title="${scenTitle(realKingdom(k),+o.value)}" aria-label="${scenTitle(realKingdom(k),+o.value)||o.text}">${+o.value?scenFace(realKingdom(k),+o.value):o.text}</button>`).join(""), paintRow=()=>morphScen(row,buttons());
+    if(sel.options.length<2) hideScen(); else showScen(buttons());
     row.onclick=e=>{ const b=e.target.closest("[data-scen]"); if(!b||b.dataset.scen==sel.value) return; sel.value=b.dataset.scen; paintRow(); sel.onchange(); }; }
   if(!quiet){ S.from=null; S.to=null; S.node=null; solve(); fit(); }
 }
