@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" type="image/png" href="icon/AbilitySpinThrow.png">
+<link rel="icon" type="image/png" href="icon/AbilityUpThrow.png">
 <title>Power Moon Logic Graph</title>
 <style>
 /* Fredoka One (SIL Open Font License) */
@@ -1137,14 +1137,19 @@ function zoneSide(id){
   return {icon:`<span class="mi"><img src="${BASE}icon/${over?"overworld-globe":"infosubarea"}.png" alt="" onerror="this.remove()"></span>`,
     text:over?where(id)+" overworld":"Inside "+where(id)};
 }
-/* a "Found with ... Art" Moon wears the Kingdom Access its logic asks for, or failing that the kingdom of its marked spot */
-function artIcon(m){
+/* a "Found with ... Art" Moon is tied to a second kingdom: the Access its logic asks for, and the spot marked there.
+   Usually the Moon's own row says so; failing that, the route row that leads to it (Sand) */
+function artSpot(m){
   if(!/^Found with .+ Art( \d+)?$/.test(m.name)) return null;
-  const token=m.o.flatMap(o=>o.t).find(t=>t.startsWith("KingdomAccess_")&&M.tokens[t]);
-  if(token) return iconFile(token);
-  const node=m.o.flatMap(o=>o.n||[]).find(id=>M.nodes[id]);
-  return node?kingdomIcon(M.nodes[node].kingdom):null;
+  const read=opts=>{
+    const token=opts.flatMap(o=>o.t).find(t=>t.startsWith("KingdomAccess_")&&M.tokens[t]&&!M.tokens[t].name.startsWith(m.kingdom));
+    const node=opts.flatMap(o=>o.n||[]).find(id=>M.nodes[id]&&M.nodes[id].kingdom!=m.kingdom);
+    const k=node?M.nodes[node].kingdom:token&&OLV.KINGDOMS.find(x=>M.tokens[token].name.startsWith(x));
+    return k?{token,node,k}:null;
+  };
+  return read(m.o)||read(M.edges.filter(e=>e.b==m.from||(e.two&&e.a==m.from)).flatMap(e=>e.o));
 }
+function artIcon(m){ const spot=artSpot(m); return spot?kingdomIcon(spot.k):null; }
 function menuMoon(m){ const art=artIcon(m); if(art) return `<span class="mi"><img src="${BASE}icon/${art}.png" alt=""></span>`; const c=moonSprite(m.kingdom); return `<span class="mi">${c?`<img src="${c.toDataURL()}" alt="">`:""}</span>`; }
 const iconName=n=>n===M.nodes[DEEP_START]?"AbilityJump":n.type=="checkpoint"?"infocheckpoint":n.type.endsWith("entrance")?"infosubarea"
     :n.type=="stage_start"&&n.stage==OLV.MAIN[n.kingdom]?"AbilityJump"
@@ -1440,7 +1445,8 @@ function solve(){
   const head=S.to?`<h2>${esc(nodeName(S.to))}<span id="headVid"></span></h2><div class="note">From ${esc(nodeName(start))} &rarr; ${esc(kingdomOf(S.to))}</div>`:"";
   S.scenK=null;
   const art=S.to&&S.to.startsWith("moon:")&&G.moonById[S.to.slice(5)];
-  if(isArtMoon(art)) return solveArt(art,head,start,ctx);
+  const spot=art&&artSpot(art);
+  if(spot) return solveArt(art,spot,head,start,ctx);
   if(S.mode=="kit"){
     const r=OLV.reach(G,start,S.kit,ctx); S.reach=r;
     if(!S.to){
@@ -1578,7 +1584,7 @@ function easier(){
   }
   return out.sort((x,y)=>x.a.atoms.length-y.a.atoms.length||x.a.d-y.a.d||x.a.steps.length-y.a.steps.length);
 }
-const easierSlot=()=>targetMoon()&&!isArtMoon(targetMoon())?`<details id="easier"><summary>See from easier places</summary><div></div></details>`:"";
+const easierSlot=()=>targetMoon()&&!artSpot(targetMoon())?`<details id="easier"><summary>See from easier places</summary><div></div></details>`:"";
 function wireEasier(){
   const d=$("#easier"); if(!d) return;
   /* only searched once opened, so picking a Moon stays quick */
@@ -1726,35 +1732,37 @@ function alsoReach(moon){
     return `<div class="alsoreach"><b>To reach ${esc(nodeName(id))} (${esc(k)})${ways.length>1?", any one of":""}</b>${list||'<div class="note">No route found at this logic level.</div>'}</div>`;
   }).join("");
 }
-/* a Dark Side art Moon is two trips: to its spot in Dark Side, then to the spot in another kingdom where it is collected */
-function solveArt(moon,head,start,ctx){
-  const node=moon.o.flatMap(o=>o.n||[]).find(id=>M.nodes[id]);
-  const token=moon.o.flatMap(o=>o.t).find(t=>t.startsWith("KingdomAccess_"));
-  const k=node?M.nodes[node].kingdom:OLV.KINGDOMS.find(x=>token&&M.tokens[token]&&M.tokens[token].name.startsWith(x));
-  const there=S.art=="there"&&!!k;
+/* an art Moon is two trips, one per button. Dark Side's: to the art in Dark Side, then to the other kingdom to collect.
+   Every other: to the Moon in its own kingdom to collect, and to the art in the other one */
+function solveArt(moon,spot,head,start,ctx){
+  const {node,token,k}=spot, dark=moon.kingdom=="Dark Side";
+  const there=S.art=="there";
   head=head.replace(/<div class="note">[^]*$/,""); /* each button's note says where it starts */
-  const tabs=`<div class="row artTabs">`+[["here","Dark Side"],["there",k]].filter(x=>x[1]).map(([v,name])=>{ const on=(v=="there")==there;
+  const tabs=`<div class="row artTabs">`+[["here",moon.kingdom],["there",k]].map(([v,name])=>{ const on=(v=="there")==there;
     return `<button data-art="${v}" class="${on?"on":""}" aria-pressed="${on}"><img src="${BASE}icon/${kingdomIcon(name)}.png" alt="">${esc(name)}</button>`; }).join("")+`</div>`;
-  let c=ctx, alts=[], truncated=false, where2=`To the art in Dark Side, from ${nodeName(start)}`;
+  let c=ctx, alts=[], truncated=false, where2=dark?`To the art in Dark Side, from ${nodeName(start)}`:`To the Moon and collect, from ${nodeName(start)}`;
   const run=(from,to,cx)=>{ let n=tiered(from,cx,to); if(!n.alts.length) n=tiered(from,{...cx,trips:true},to); truncated=n.truncated; return n.alts; };
-  if(!there) alts=run(start,moon.from,c);
+  /* the other kingdom has its own button, so its spot is not listed as a need here */
+  const own=list=>{ for(const a of list){ const drop=x=>x!="@"+node; a.atoms=a.atoms.filter(drop); for(const x of a.steps) x.atoms=x.atoms.filter(drop); }
+    const seen=[]; return list.sort(routeOrder).filter(a=>{ const have=new Set(a.atoms); if(OLV.THROWS.some(t=>have.has(t))) have.add("AnyThrow");
+      return !seen.some(x=>x.d<=a.d&&x.first<=a.first&&x.atoms.every(t=>have.has(t)))&&!!seen.push(a); }); };
+  if(!there) alts=own(run(start,dark?moon.from:"moon:"+moon.id,c));
   else{
     const home=OLV.kingdomStart(M,k), from=S.artFrom&&M.nodes[S.artFrom]&&M.nodes[S.artFrom].kingdom==k?S.artFrom:home, access=Object.keys(M.tokens).filter(t=>M.tokens[t].type=="kingdom"&&M.tokens[t].name.startsWith(k));
     const shown=NO_SCEN_BUTTONS.includes(k)?[]:validScen(k)||[], scen=shown.includes(S.artScen)?S.artScen:0;
     S.artK=k; if(node) fillArtPick(k,shown,scen,home,from);
     c={...ctx,home:k,scenKingdom:k,scen,access:new Set([...ctx.access,...access])};
-    where2=node?`To ${nodeName(node)} and collect, from ${nodeName(from)}`:`No spot is marked in ${k} yet, so only the collecting moves are shown`;
+    where2=!node?`No spot is marked in ${k} yet${dark?", so only the collecting moves are shown":""}`:dark?`To ${nodeName(node)} and collect, from ${nodeName(from)}`:`To the art at ${nodeName(node)}, from ${nodeName(from)}`;
     const routes=node?run(from,node,c):[{atoms:[],d:0,steps:[]}];
-    for(const r of routes) for(const o of moon.o){
+    if(!dark){ if(!node) routeScen(routes[0],k,c); alts=own(routes); }
+    else for(const r of routes) for(const o of moon.o){
       if(o.d>c.maxDiff||(o.death&&!c.death)) continue;
       const last=OLV.atomsOf(M,o,c).filter(x=>x[0]!="@"&&!x.startsWith("KingdomAccess_"));
       const a={atoms:[...new Set([...r.atoms,...last])],d:Math.max(r.d,o.d),steps:r.steps};
       routeScen(a,k,c); /* the trip only: the Moon's own scenario numbers belong to Dark Side */
       a.steps=[...r.steps,{from:node||from,to:"goal",k:"moon",atoms:last,d:o.d}]; alts.push(a);
     }
-    const seen=[];
-    alts=alts.sort(routeOrder).filter(a=>{ const have=new Set(a.atoms); if(OLV.THROWS.some(t=>have.has(t))) have.add("AnyThrow");
-      return !seen.some(x=>x.d<=a.d&&x.first<=a.first&&x.atoms.every(t=>have.has(t)))&&!!seen.push(a); });
+    if(dark) alts=own(alts);
   }
   S.scenK=c.scenKingdom;
   let note=`<div class="note">${esc(where2)}</div>`;
@@ -1778,7 +1786,7 @@ function fillArtPick(k,shown,scen,home,from){
   q(".artScen").innerHTML=[0,...shown].map(n=>`<button data-artscen="${n}" class="${n==scen?"on":""}" aria-pressed="${n==scen}" title="${n?scenTitle(k,n):"Any"}" aria-label="${n?scenTitle(k,n):"Any"}">${n?scenFace(k,n):"Any"}</button>`).join("");
   input.value=from==home?"":nodeName(from); input.placeholder=nodeName(home)+" (default)";
 }
-function placeArtPick(){ const tabs=$("#out .artTabs"); if(tabs&&S.art=="there"&&targetMoon()?.o.some(o=>(o.n||[]).some(id=>M.nodes[id]))) tabs.after(artPick); }
+function placeArtPick(){ const tabs=$("#out .artTabs"); if(tabs&&S.art=="there"&&targetMoon()&&artSpot(targetMoon())?.node) tabs.after(artPick); }
 function buildArtPick(){
   artPick=document.createElement("div");
   artPick.innerHTML=`<div class="field artScenBox"><label>Scenario</label><div class="row artScen" role="group" aria-label="Scenario"></div></div><div class="field"><label for="artFrom">From</label><input type="text" id="artFrom" autocomplete="off"><div class="drop"></div></div>`;
