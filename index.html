@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" type="image/png" href="icon/AbilityDownThrow.png">
+<link rel="icon" type="image/png" href="icon/AbilityHealthUp.png">
 <title>Power Moon Logic Graph</title>
 <style>
 /* Fredoka One (SIL Open Font License) */
@@ -381,9 +381,14 @@ body.kit #left{width:600px}
 @media (max-width:420px){.ez button{grid-column:1/-1;grid-row:3}}
 #hideLeft summary{cursor:pointer;padding:4px 0;font-weight:700}
 #hideLeft details .check{margin:3px 0 3px 14px}
-#scenRow{flex-wrap:wrap;gap:4px;justify-content:flex-start}
-#scenRow button{flex:0 0 auto;min-width:34px;padding:3px 8px;display:flex;align-items:center;justify-content:center;gap:3px}
-#scenRow img{width:18px;height:18px;object-fit:contain}
+#scenRow{position:relative;gap:4px}
+.alsoreach{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0;padding-bottom:8px;border-bottom:2px solid var(--gold)}
+.alsoreach>b{flex:1 0 100%;color:var(--gold)}
+.alsoreach .way{border:1px solid #fff3;border-radius:6px;padding:3px 6px}.alsoreach .way>small{display:block;text-transform:capitalize}
+.alsoreach .way .chips{flex-wrap:nowrap;gap:2px}.alsoreach .way img{width:32px;height:32px;object-fit:contain}
+#scenRow button,#scenRow .ghost{flex:1 1 0;min-width:0;height:44px;padding:3px;display:flex;align-items:center;justify-content:center;transform-origin:0 0}
+#scenRow .ghost{position:absolute;box-sizing:border-box;pointer-events:none}
+#scenRow img{width:32px;height:32px;max-width:100%;object-fit:contain}
 .hi img{width:22px;height:22px;object-fit:contain}
 .hi u{position:absolute;top:50%;transform:translateY(-50%);left:0;right:0;text-align:center;text-decoration:none;font-size:8px;background:none;color:var(--gold);text-shadow:0 0 3px #000,0 0 2px #000}
 .hi img[alt="Any Cap Throw"]{width:44px;height:24px;object-fit:cover}
@@ -1548,7 +1553,7 @@ function renderRoutes(head,keepView){
   S.head=head;
   /* by level, keeping the earliest scenario first inside each */
   const gap=S.mode=="kit"&&!!(S.result.alts[0]&&S.result.alts[0].miss); /* not reachable yet: rank by what is still missing */
-  const alts=S.result.alts.sort(gap?(a,b)=>a.miss.length-b.miss.length||routeOrder(a,b):(a,b)=>a.d-b.d), common=gap?[]:commonOf(alts.map(a=>a.atoms));
+  const alts=S.result.alts.sort(gap?(a,b)=>a.miss.length-b.miss.length||routeOrder(a,b):(a,b)=>a.d-b.d), common=gap||targetMoon()?.name==NO_BESIDES_MOON?[]:commonOf(alts.map(a=>a.atoms));
   const best=gap?alts[0].miss.length:0, far=a=>gap&&a.miss.length>best;
   const gapHead=(a,i)=>i&&far(alts[i-1])==far(a)?"":`<h3 class="${far(a)?"farhead":"closehead"}">${far(a)?"Needs more":"Closest for you"}</h3>`;
   const need=a=>{ const have=a.atoms.filter(x=>!a.miss.includes(x)); return chips(a.miss,"miss")+(have.length?chips(have,"have"):""); };
@@ -1558,11 +1563,11 @@ function renderRoutes(head,keepView){
     const shown=[]; let carry=[];
     a.steps.forEach((s,j)=>{ if(hidden(s.to)) carry.push(...s.atoms); else{ shown.push({...s,j,atoms:[...new Set([...carry,...s.atoms])]}); carry=[]; } });
     const steps=open?`<ol>${shown.map(s=>`<li data-step="${s.j}">${esc(s.k=="moon"?"Collect: "+nodeName(S.to):s.k=="exit"?"Exit to "+where(s.to):s.k=="door"?"Enter "+stageName((M.nodes[s.to]||{}).stage):nodeName(s.to))}${s.atoms.length?chips(s.atoms):""}</li>`).join("")}</ol>`:"";
-    const scen=a.change?`<span class="scen">Scenario changes on the way</span>`:scenTag(a.sc,kingdomOf(S.to));
+    const scen=moon?.name==NO_SCEN_MOON?"":a.change?`<span class="scen">Scenario changes on the way</span>`:scenTag(a.sc,kingdomOf(S.to));
     return `${gap?gapHead(a,i):levelHead(alts,i)}<div class="card method ${OLV.DIFF[a.d]} ${far(a)?"far":""} ${i==S.sel?"sel":""}" data-alt="${i}">${methodHead(i+1,`${gap?`<span class="count">${OLV.DIFF[a.d]} · missing ${a.miss.length}</span>`:""}${scen}<small>${open?"&#9662;":"&#9656;"} ${shown.length}</small>${moon?videoChip(routeVideos(moon,a.steps),moon):""}`)}<div class="mbody">${gap?`<div class="need">${need(a)}</div>`:rest(a.atoms,common)}${steps}</div></div>`;
   });
   const cols=gap?[[...new Set(alts.map(a=>a.d))]]:columnsOf([...new Set(alts.map(a=>a.d))],d=>alts.filter(a=>a.d==d).length);
-  $("#out").innerHTML=head+besidesLine(common)+`<div class="cols" data-n="${cols.length}">${cols.map(c=>`<div>${cards.filter((_,i)=>c.includes(alts[i].d)).join("")}</div>`).join("")}</div>`+easierSlot();
+  $("#out").innerHTML=head+besidesLine(common)+(isArtMoon(moon)?alsoReach(moon):"")+`<div class="cols" data-n="${cols.length}">${cols.map(c=>`<div>${cards.filter((_,i)=>c.includes(alts[i].d)).join("")}</div>`).join("")}</div>`+easierSlot();
   wireEasier(); headVideo();
   if(!keepView){ const st=routeSteps(); if(st.length){ fit(st.flatMap(s=>[s.from,s.to])); } }
   draw();
@@ -1578,7 +1583,7 @@ function showNode(){
   const k=M.nodes[id].kingdom;
   const trim=list=>!S.hide.size?list:list.filter((o,i)=>{ const have=new Set(atoms(o)); if(OLV.THROWS.some(t=>have.has(t))) have.add("AnyThrow");
     return !list.some((p,j)=>{ const a=atoms(p); return j!=i && p.d<=o.d && String(p.sc)==String(o.sc) && a.every(t=>have.has(t)) && (j<i||p.d<o.d||a.length<atoms(o).length); }); });
-  const opts=(all,moon)=>{ const list=trim(all), common=commonOf(list.map(atoms)); return besidesLine(common)+[...list].sort(byScen).map((o,i,sorted)=>{ const extra=scenTag(o.sc,k)+(moon?videoChip(methodVideos(moon,o),moon):"");
+  const opts=(all,moon)=>{ const list=trim(all), common=moon?.name==NO_BESIDES_MOON?[]:commonOf(list.map(atoms)); return besidesLine(common)+(isArtMoon(moon)?alsoReach(moon):"")+[...list].sort(byScen).map((o,i,sorted)=>{ const extra=(moon?.name==NO_SCEN_MOON?"":scenTag(o.sc,k))+(moon?videoChip(methodVideos(moon,o),moon):"");
     const level=sorted.some(x=>x.d)?levelHead(sorted,i):"";
     return `${level}<div class="method ${OLV.DIFF[o.d]}">${extra?`<div class="mhead">${extra}</div>`:""}<div class="mbody">${rest(atoms(o),common)}</div></div>`; }).join(""); };
   const moons=(G.moonsAt[id]||[]).map(m=>`<div class="card" data-moon="${esc(m.id)}">${esc(m.name)}${m.o.some(o=>methodVideos(m,o).length)?"":videoChip(videosFor(m),m)}${m.o.length?opts(m.o,m):"<small>No route yet</small>"}</div>`).join("");
@@ -1600,13 +1605,50 @@ const SCEN_NAMES=Object.fromEntries(Object.entries({
   "Bowser's":"First Visit,,Post-game,Moon Rock", Moon:",Post-game,Moon Rock", Mushroom:",Post-game,Post-game"
 }).map(([k,v])=>[k+" Kingdom",v.split(",")]));
 const SCEN_ICON={"First Visit":"firstvisit","Post-Spewart":"capturepoisonpiranhaplant","Post-Meat":"capturemeat","Post-game":"multimoon","Moon Rock":"badge-moon-rock",
-  Night:"capturesherm",Day:"AbilityNPCTalking",Festival:"pauline"};
-/* used until the named file exists; with neither, only the number shows */
-const SCEN_FALLBACK={multimoon:"badge-world-peace"};
+  Night:"captureknucklotecsfist",Day:"AbilityNPCTalking",Festival:"pauline"};
 function scenFace(k,n){
   const name=(SCEN_NAMES[k]||[])[n-1], i=SCEN_ICON[name]; if(!i) return String(n);
-  const alt=SCEN_FALLBACK[i];
-  return `<img src="${BASE}icon/${i}.png" alt="" onerror="${alt?`this.onerror=()=>this.remove();this.src='${BASE}icon/${alt}.png'`:"this.remove()"}">${n}`;
+  return `<img src="${BASE}icon/${i}.png" alt="" onerror="this.replaceWith('${n}')">`;
+}
+/* the buttons split and merge between kingdoms: each new one grows out of the old one in its place, and leftovers fold in */
+function morphScen(row,html){
+  const box=$("#scenBox"), place=b=>({v:b.dataset.scen,x:b.offsetLeft,y:b.offsetTop,w:b.offsetWidth,h:b.offsetHeight,html:b.innerHTML,cls:b.className});
+  row.querySelectorAll(".ghost").forEach(g=>g.remove());
+  const old=box.hidden?[]:[...row.children].map(place).filter(o=>o.w);
+  row.innerHTML=html;
+  const now=[...row.children];
+  if(calm()||!old.length||!row.offsetWidth) return;
+  const ease={duration:560,easing:"cubic-bezier(.34,1.4,.5,1)"};
+  const from=(o,n)=>`translate(${o.x-n.x}px,${o.y-n.y}px) scale(${o.w/n.w},${o.h/n.h})`;
+  const at=(list,i,len)=>list[Math.floor(i*list.length/len)];
+  now.forEach((b,i)=>{ const n=place(b), same=old.find(o=>o.v==n.v), o=same||at(old,i,now.length);
+    b.animate([{transform:from(o,n)},{transform:"none"}],{...ease,delay:i*30,fill:"backwards"});
+    if(!same||same.html!=n.html) b.firstElementChild?.animate([{transform:"scale(0) rotate(-120deg)",opacity:0},{transform:"none",opacity:1}],{...ease,delay:120+i*30,fill:"backwards"});
+  });
+  old.forEach((o,i)=>{ if(now.some(b=>b.dataset.scen==o.v)) return;
+    const n=place(at(now,i,old.length)), g=document.createElement("span");
+    g.className="ghost "+o.cls; g.innerHTML=o.html;
+    g.style.cssText=`left:${o.x}px;top:${o.y}px;width:${o.w}px;height:${o.h}px`;
+    row.append(g);
+    g.animate([{transform:"none",opacity:1},{transform:from(n,o),opacity:0}],{duration:420,easing:"ease-in-out",fill:"forwards"}).onfinish=()=>g.remove();
+  });
+}
+/* the Art Moons also need a spot in another kingdom: list what it takes to get there */
+const isArtMoon=m=>!!m&&m.name.startsWith("Found with Dark Side Art");
+const NO_SCEN_MOON="Arrival at Rabbit Ridge!", NO_BESIDES_MOON="Long Journey's End";
+function alsoReach(moon){
+  return [...new Set(moon.o.flatMap(o=>o.n||[]))].filter(id=>M.nodes[id]).map(id=>{
+    const k=M.nodes[id].kingdom, start=OLV.kingdomStart(M,k), c=context();
+    const access=Object.keys(M.tokens).filter(t=>M.tokens[t].type=="kingdom"&&M.tokens[t].name.startsWith(k));
+    const ctx={...c,home:k,scenKingdom:k,scen:0,access:new Set([...c.access,...access])};
+    const search=trips=>{ const out=[]; for(let d=0;d<=ctx.maxDiff;d++) out.push(...OLV.needs(G,start,id,{...ctx,trips,maxDiff:d},8).alts); return out; };
+    let found=search(false); if(!found.length) found=search(true);
+    const ways=[];
+    for(const a of found){ const have=new Set(a.atoms); if(OLV.THROWS.some(t=>have.has(t))) have.add("AnyThrow");
+      if(!ways.some(w=>w.atoms.every(t=>have.has(t)))) ways.push(a); }
+    const list=ways.map((w,i)=>`<div class="way"><small>${OLV.DIFF[w.d]}</small>${w.atoms.length?chips(w.atoms):'<div class="note">Nothing needed</div>'}</div>`).join("");
+    return `<div class="alsoreach"><b>To reach ${esc(nodeName(id))} (${esc(k)})${ways.length>1?", any one of":""}</b>${list||'<div class="note">No route found at this logic level.</div>'}</div>`;
+  }).join("");
 }
 /* scenarios that are not DNA; null for kingdoms the sheet does not list */
 const validScen=k=>SCEN_NAMES[k]?SCEN_NAMES[k].flatMap((name,i)=>name?[i+1]:[]):null;
@@ -1624,8 +1666,8 @@ function setKingdom(k,quiet){
   document.querySelectorAll("#kingdoms button").forEach(b=>b.classList.toggle("on",b.dataset.k==k));
   const rk=realKingdom(k), shown=NO_SCEN_BUTTONS.includes(rk)?[]:validScen(rk)||[];
   $("#scen").innerHTML='<option value="0">Any</option>'+shown.map(n=>`<option>${n}</option>`).join("");
-  { const sel=$("#scen"), row=$("#scenRow"), paintRow=()=>{ row.innerHTML=[...sel.options].map(o=>`<button data-scen="${o.value}" class="${o.value==sel.value?"on":""}" aria-pressed="${o.value==sel.value}" title="${scenTitle(realKingdom(k),+o.value)}" aria-label="${scenTitle(realKingdom(k),+o.value)||o.text}">${+o.value?scenFace(realKingdom(k),+o.value):o.text}</button>`).join(""); };
-    $("#scenBox").hidden=sel.options.length<2; paintRow();
+  { const sel=$("#scen"), row=$("#scenRow"), paintRow=()=>{ morphScen(row,[...sel.options].map(o=>`<button data-scen="${o.value}" class="${o.value==sel.value?"on":""}" aria-pressed="${o.value==sel.value}" title="${scenTitle(realKingdom(k),+o.value)}" aria-label="${scenTitle(realKingdom(k),+o.value)||o.text}">${+o.value?scenFace(realKingdom(k),+o.value):o.text}</button>`).join("")); };
+    paintRow(); $("#scenBox").hidden=sel.options.length<2;
     row.onclick=e=>{ const b=e.target.closest("[data-scen]"); if(!b||b.dataset.scen==sel.value) return; sel.value=b.dataset.scen; paintRow(); sel.onchange(); }; }
   if(!quiet){ S.from=null; S.to=null; S.node=null; solve(); fit(); }
 }
