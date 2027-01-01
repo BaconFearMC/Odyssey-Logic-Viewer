@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" type="image/png" href="icon/AbilityUpThrow.png">
+<link rel="icon" type="image/png" href="icon/AbilityDownThrow.png">
 <title>Power Moon Logic Graph</title>
 <style>
 /* Fredoka One (SIL Open Font License) */
@@ -1014,13 +1014,16 @@ function drawMorph(t,opacity){
 }
 function morphFrame(now){
   if(!morph.to) morph.to=pieces(); /* read here, after the new page has been solved and framed */
-  const t=Math.max(0,Math.min(1,(now-morph.t0)/1400)), settle=Math.max(0,(t-.85)/.15), d=devicePixelRatio||1;
+  const t=Math.max(0,Math.min(1,(now-morph.t0)/1400)), d=devicePixelRatio||1;
+  if(t>=1){ morph=null; cv.classList.remove("moving"); return render(now); }
+  /* clamped: rounding can push this past 1, and the canvas ignores a negative opacity, which flashed every mover at full strength */
+  const settle=Math.max(0,Math.min(1,(t-.85)/.15));
   let real=null; if(settle>0){ paint(); real=snap(); }
   queued=false; cx.setTransform(1,0,0,1,0,0); cx.clearRect(0,0,cv.width,cv.height);
-  if(real){ cx.globalAlpha=settle; cx.drawImage(real,0,0); cx.globalAlpha=1; }
   drawMorph(Math.min(1,t/.85),1-settle);
-  cx.setTransform(d,0,0,d,0,0);
-  if(t<1) draw(); else{ morph=null; cv.classList.remove("moving"); draw(); }
+  /* added on top, not layered, so the hand-over keeps the same brightness all the way through */
+  if(real){ cx.save(); cx.setTransform(1,0,0,1,0,0); cx.globalCompositeOperation="lighter"; cx.globalAlpha=settle; cx.drawImage(real,0,0); cx.restore(); }
+  cx.setTransform(d,0,0,d,0,0); draw();
 }
 /* logic level change: newly allowed arrows swoop in and draw themselves; the ones ruled out snap in half and drift off */
 let shift=null;
