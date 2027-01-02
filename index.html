@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" type="image/png" href="icon/AbilityHealthUp.png">
+<link rel="icon" type="image/png" href="icon/AbilityDownThrow.png">
 <title>Power Moon Logic Graph</title>
 <style>
 /* Fredoka One (SIL Open Font License) */
@@ -630,12 +630,18 @@ function tagStory(G){
     m.o.forEach((o,i)=>m.o[i]=tag(o,k, m.step>=0 ? Math.max(-1,...before) : Math.max(first(k,o.sc),first(k,m.avail||[])))); }
 }
 const gateMoons=(G,gate)=>gate?(G.chain[gate.k]||[]).filter(m=>m.step<=gate.step):[];
+/* A story Moon that is itself being looked up keeps its methods from later scenarios: those cannot wait for the Moon
+   itself, only for the story before it. As a step towards something else it still gets only what is open at the time */
+const ownCtx=(m,ctx)=>m&&m.step>=0&&!ctx.inStory?{...ctx,own:{k:m.kingdom,step:m.step}}:ctx;
+const gateFor=(G,gate,ctx)=>{ const own=ctx.own; if(!gate||!own||gate.k!=own.k||gate.step<own.step) return gate;
+  const step=Math.max(-1,...G.chain[own.k].filter(m=>m.step<own.step).map(m=>m.step));
+  return step>=0?{k:own.k,step}:undefined; };
 const blocked=(o,ctx)=>!!(o.gate&&ctx.ceil&&o.gate.step>=ctx.ceil[o.gate.k]);
 /* the story is played from the kingdom's own start, whichever scenario is being looked at; while working out one step,
    nothing that waits for that step or a later one is open yet */
 function storyCtx(G,m,ctx){
   const M=G.M, k=m.kingdom, access=Object.keys(M.tokens).filter(t=>M.tokens[t].type=="kingdom"&&M.tokens[t].name.startsWith(k));
-  return {...ctx,scen:0,scenKingdom:k,home:k,trips:false,inStory:true,access:new Set(access),ceil:{...ctx.ceil,[k]:m.step}};
+  return {...ctx,scen:0,scenKingdom:k,home:k,trips:false,inStory:true,access:new Set(access),own:undefined,ceil:{...ctx.ceil,[k]:m.step}};
 }
 const ctxKey=ctx=>JSON.stringify([ctx.maxDiff,!!ctx.death,[...(ctx.hide||[])].sort(),[...ctx.access].sort(),[...ctx.events].sort(),ctx.ceil||0]);
 const leanest=(list,max)=>{ const out=[];
@@ -750,7 +756,7 @@ function reach(G,start,kit,ctx){
       if((stuck.has(u)&&e.k!="painting")||(seen.has(to)&&!stuck.has(to))||detour(M,u,to,e,ctx)) continue;
       for(const o of e.o){
         if(!allowed(M,o,e,ctx,u)) continue;
-        if(o.gate&&(blocked(o,ctx)||!storyOk(G,o.gate,kit,ctx))) continue;
+        if(o.gate&&(blocked(o,ctx)||!storyOk(G,gateFor(G,o.gate,ctx),kit,ctx))) continue;
         if(!atomsOf(M,o,ctx).every(a=>owns(full,a))) continue;
         if(o.n && !o.n.every(n=>seen.has(n))){ deferred.set(u,1); continue; }
         const dead=intoPainting(M,to,e,o);
@@ -768,9 +774,10 @@ function reach(G,start,kit,ctx){
     const before=q.length; for(const u of deferred.keys()) visit(u);
     if(q.length==before) break;
   }
-  return {seen,prev};
+  return {seen,prev,start};
 }
 function moonOk(G,m,r,kit,ctx){
+  if(m.step>=0&&!ctx.inStory&&!ctx.own){ ctx=ownCtx(m,ctx); r=reach(G,r.start,kit,ctx); }
   if(!r.seen.has(m.from)) return null;
   const full=new Set([...kit,...ctx.access,...ctx.events]);
   return m.o.find(o=>allowed(G.M,o,null,ctx,m.from) && !(o.gate&&(blocked(o,ctx)||!storyOk(G,o.gate,kit,ctx))) && (!o.n||o.n.every(n=>r.seen.has(n))) && atomsOf(G.M,o,ctx).every(a=>owns(full,a)))||null;
@@ -786,6 +793,7 @@ function needs(G,start,target,ctx,limit){
   const sub=(a,b)=> (a&cover(b))===a;
   const count=m=>{ let c=0; while(m){ m&=m-1n; c++; } return c; };
   const moon=target.startsWith("moon:")?G.moonById[target.slice(5)]:null;
+  ctx=ownCtx(moon,ctx);
   const goal=moon?"goal":target;
   const heap=[]; const less=(a,b)=>a.c-b.c||a.d-b.d||a.len-b.len;
   const push=x=>{ heap.push(x); let i=heap.length-1; while(i){ const p=(i-1)>>1; if(less(heap[i],heap[p])>=0) break; [heap[i],heap[p]]=[heap[p],heap[i]]; i=p; } };
@@ -811,9 +819,10 @@ function needs(G,start,target,ctx,limit){
       const warp=intoPainting(M,to,e,plain);
       /* a story-locked way costs the story before it as well, one branch for each way of doing that */
       let ways=[null];
-      if(o.gate){ ways=gated.get(o.gate.k+o.gate.step); if(!ways) gated.set(o.gate.k+o.gate.step,ways=storyNeeds(G,o.gate,ctx).map(w=>({m:mask(w.atoms),d:w.d}))); }
+      const gate=gateFor(G,o.gate,ctx);
+      if(gate){ ways=gated.get(gate.k+gate.step); if(!ways) gated.set(gate.k+gate.step,ways=storyNeeds(G,gate,ctx).map(w=>({m:mask(w.atoms),d:w.d}))); }
       /* already paid on this branch: nothing more to add, and no reason to branch again */
-      const paid=o.gate&&ways.find(w=>(w.m&L.m)===w.m);
+      const paid=gate&&ways.find(w=>(w.m&L.m)===w.m);
       for(const w of paid?[paid]:ways){
         const m=clean(L.m|optMask(o)|(w?w.m:0n));
         if((done[to]||[]).some(x=>sub(x.m,m))) continue;
@@ -833,7 +842,7 @@ function pathFrom(r,start,to,kitAtoms){
   const steps=[]; for(let x=to;x!=start && r.prev[x];x=r.prev[x].from){ const p=r.prev[x]; steps.unshift({from:p.from,to:x,k:p.e.k,o:p.o,d:p.o.d}); }
   return steps;
 }
-return {FIXED,paintingZone,asPainting,owns,DIFF,THROWS,MAIN,KINGDOMS,parseCSV,dnf,options,buildModel,prepare,kingdomStart,closeTokens,atomsOf,reach,moonOk,needs,pathFrom,gateMoons,storyNeeds,storyHas};
+return {FIXED,paintingZone,asPainting,owns,DIFF,THROWS,MAIN,KINGDOMS,parseCSV,dnf,options,buildModel,prepare,kingdomStart,closeTokens,atomsOf,reach,moonOk,needs,pathFrom,gateMoons,storyNeeds,storyHas,ownCtx,gateFor};
 })();
 
 </script>
@@ -1557,7 +1566,7 @@ function context(){
 function solve(){
   document.body.classList.toggle("answer",!!S.to||S.mode=="kit");
   S.result=null; S.reach=null; S.node=null; S.sel=0; S.open=false;
-  const out=$("#out"), start=startNode(), ctx=context();
+  const out=$("#out"), start=startNode(), ctx=OLV.ownCtx(S.to&&S.to.startsWith("moon:")?G.moonById[S.to.slice(5)]:null,context());
   $("#from").value=S.from?nodeName(S.from):""; $("#from").placeholder=nodeName(start)+" (default)"; $("#from").title=S.from?nodeName(S.from):$("#from").placeholder;
   $("#to").value=S.to?nodeName(S.to):"";
   const head=S.to?`<h2>${esc(nodeName(S.to))}<span id="headVid"></span></h2><div class="note">From ${esc(nodeName(start))} &rarr; ${esc(kingdomOf(S.to))}</div>`:"";
@@ -1580,7 +1589,7 @@ function solve(){
       if(moon) steps.push({from:moon.from,to:"goal",k:"moon",atoms:OLV.atomsOf(M,o,ctx),d:o.d});
       const last=steps[steps.length-1]; if(paint&&last) last.atoms=[...new Set([...last.atoms,"Paintings"])];
       const gates=[o.gate,...(moon?OLV.pathFrom(r,start,moon.from):OLV.pathFrom(r,start,S.to)).map(s=>s.o.gate)];
-      const story=gates.flatMap(g=>OLV.gateMoons(G,g)).map(m=>"@moon:"+m.id);
+      const story=gates.flatMap(g=>OLV.gateMoons(G,OLV.gateFor(G,g,ctx))).map(m=>"@moon:"+m.id);
       const a={atoms:[...new Set([...steps.flatMap(s=>s.atoms),...story])],d:Math.max(0,...steps.map(s=>s.d)),steps}; routeScen(a,ctx.scenKingdom,ctx);
       S.result={alts:[a]};
       return renderRoutes(head+`<div class="note" style="color:var(--casual)">Shortest route:</div>`);
