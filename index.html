@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" type="image/png" href="icon/AbilitySpinThrow.png">
+<link rel="icon" type="image/png" href="icon/AbilityDownThrow.png">
 <title>Power Moon Logic Graph</title>
 <style>
 /* Fredoka One (SIL Open Font License) */
@@ -344,7 +344,7 @@ body.kit #left{width:600px}
 .drop .dot{width:15px;height:15px;border:2px solid #111;background:#d6d8de;border-radius:50%}
 .drop .dot.start{background:#ff4d5e}.drop .dot.door{background:#e0a94a;border-radius:0}.drop .dot.event{background:#b494f0}
 .drop .dot.cp{background:#e6c200;border-radius:0;transform:rotate(45deg)}
-.mi u{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:0 1px;font-size:7.5px;line-height:8px;text-align:center;text-decoration:none;background:#111;color:var(--gold)}
+.mi u{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:0 1px;font-size:5px;line-height:5.5px;text-align:center;text-decoration:none;background:#111;color:var(--gold)}
 .drop em{font-style:normal}.drop em.entrance{color:var(--casual)}.drop em.exit{color:#ff9aa4}.drop em.door{color:var(--gold)}
 @media (min-width:861px){
   body.focus.kit #left h2:has(+.row #modeNeeds){margin:6px 0 0}
@@ -1184,9 +1184,9 @@ function moonTok(n){
 const iconName=n=>namedIcon(n)||(moonTok(n)?iconFile(moonTok(n)):"");
 /* "MOON NODE" across the middle of the icon, one word per line, like the ANY on Any Cap Throw */
 function moonTag(x,y,size){
-  const f=size*.23;
+  const f=size*.125;
   cx.save(); cx.textAlign="center"; cx.textBaseline="middle"; cx.font=`${f}px "Fredoka One",sans-serif`; cx.lineJoin="round";
-  cx.lineWidth=Math.max(2,f*.4); cx.strokeStyle="#111"; cx.fillStyle="#e6c200";
+  cx.lineWidth=Math.max(1.5,f*.35); cx.strokeStyle="#111"; cx.fillStyle="#e6c200";
   [["MOON",-.52],["NODE",.52]].forEach(([word,at])=>{ cx.strokeText(word,x,y+f*at); cx.fillText(word,x,y+f*at); });
   cx.restore();
 }
@@ -1788,7 +1788,7 @@ function solveArt(moon,spot,head,start,ctx){
   if(!there) alts=own(run(start,dark?moon.from:"moon:"+moon.id,c));
   else{
     const home=OLV.kingdomStart(M,k), from=S.artFrom&&M.nodes[S.artFrom]&&M.nodes[S.artFrom].kingdom==k?S.artFrom:home, access=Object.keys(M.tokens).filter(t=>M.tokens[t].type=="kingdom"&&M.tokens[t].name.startsWith(k));
-    const shown=NO_SCEN_BUTTONS.includes(k)?[]:validScen(k)||[], scen=shown.includes(S.artScen)?S.artScen:0;
+    const shown=NO_SCEN_BUTTONS.includes(k)?[]:buttonScen(k), scen=shown.includes(S.artScen)?S.artScen:0;
     S.artK=k; if(node) fillArtPick(k,shown,scen,home,from);
     c={...ctx,home:k,scenKingdom:k,scen,access:new Set([...ctx.access,...access])};
     where2=!node?`No spot is marked in ${k} yet${dark?", so only the collecting moves are shown":""}`:dark?`To ${nodeName(node)} and collect, from ${nodeName(from)}`:`To the art at ${nodeName(node)}, from ${nodeName(from)}`;
@@ -1834,6 +1834,9 @@ function buildArtPick(){
 /* scenarios that are not DNA; null for kingdoms the sheet does not list */
 const validScen=k=>SCEN_NAMES[k]?SCEN_NAMES[k].flatMap((name,i)=>name?[i+1]:[]):null;
 const NO_SCEN_BUTTONS=["Mushroom Kingdom","Dark Side","Darker Side"];
+/* scenarios that stay in the logic (methods keep their tag and show under Any) but get no button */
+const NO_BUTTON={"Metro Kingdom":[3]};
+const buttonScen=k=>(validScen(k)||[]).filter(n=>!(NO_BUTTON[k]||[]).includes(n));
 /* drop DNA numbers from every method; one tagged only with DNA numbers is left as it is */
 function applyScenarios(M){
   const trim=k=>o=>{ const v=validScen(k); if(!v||!o.sc) return; const keep=o.sc.filter(n=>v.includes(n)); if(keep.length) o.sc=keep; };
@@ -1845,7 +1848,7 @@ function setKingdom(k,quiet){
   if(M&&k!=S.kingdom) startMorph();
   S.kingdom=k; layout(k); syncKit();
   document.querySelectorAll("#kingdoms button").forEach(b=>b.classList.toggle("on",b.dataset.k==k));
-  const rk=realKingdom(k), shown=k=="Deep Woods"||NO_SCEN_BUTTONS.includes(rk)?[]:validScen(rk)||[];
+  const rk=realKingdom(k), shown=k=="Deep Woods"||NO_SCEN_BUTTONS.includes(rk)?[]:buttonScen(rk);
   $("#scen").innerHTML='<option value="0">Any</option>'+shown.map(n=>`<option>${n}</option>`).join("");
   { const sel=$("#scen"), row=$("#scenRow"), buttons=()=>[...sel.options].map(o=>`<button data-scen="${o.value}" data-key="${+o.value?scenKey(realKingdom(k),+o.value):"Any"}" class="${o.value==sel.value?"on":""}" aria-pressed="${o.value==sel.value}" title="${scenTitle(realKingdom(k),+o.value)}" aria-label="${scenTitle(realKingdom(k),+o.value)||o.text}">${+o.value?scenFace(realKingdom(k),+o.value):o.text}</button>`).join(""), paintRow=()=>morphScen(row,buttons());
     if(sel.options.length<2) hideScen(); else showScen(buttons());
