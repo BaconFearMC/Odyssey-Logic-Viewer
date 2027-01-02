@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" type="image/png" href="icon/AbilityDownThrow.png">
+<link rel="icon" type="image/png" href="icon/AbilitySpinThrow.png">
 <title>Power Moon Logic Graph</title>
 <style>
 /* Fredoka One (SIL Open Font License) */
@@ -344,6 +344,7 @@ body.kit #left{width:600px}
 .drop .dot{width:15px;height:15px;border:2px solid #111;background:#d6d8de;border-radius:50%}
 .drop .dot.start{background:#ff4d5e}.drop .dot.door{background:#e0a94a;border-radius:0}.drop .dot.event{background:#b494f0}
 .drop .dot.cp{background:#e6c200;border-radius:0;transform:rotate(45deg)}
+.mi u{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:0 1px;font-size:7.5px;line-height:8px;text-align:center;text-decoration:none;background:#111;color:var(--gold)}
 .drop em{font-style:normal}.drop em.entrance{color:var(--casual)}.drop em.exit{color:#ff9aa4}.drop em.door{color:var(--gold)}
 @media (min-width:861px){
   body.focus.kit #left h2:has(+.row #modeNeeds){margin:6px 0 0}
@@ -805,7 +806,7 @@ async function load(){
 const RENAME={AttackWorldHomeStage:"Ruined Kingdom (AttackWorld)"};
 const stageName=s=>RENAME[s]||(M.rooms[s]&&M.rooms[s].name)||s;
 const doorTo={}, exitFrom={};
-function indexDoors(){ for(const e of M.edges){ if(e.k=="door") doorTo[e.a]=e.b; if(e.k=="exit") exitFrom[e.b]=M.nodes[e.a].stage; } }
+function indexDoors(){ for(const id in M.nodes) M.nodes[id].id=id; for(const e of M.edges){ if(e.k=="door") doorTo[e.a]=e.b; if(e.k=="exit") exitFrom[e.b]=M.nodes[e.a].stage; } }
 const hidden=id=>M.nodes[id]&&/purples/i.test(M.nodes[id].name); /* purple coin spots, off for now */
 /* loading zones that would otherwise share a label */
 const DOOR_NAME={
@@ -825,7 +826,8 @@ function nodeName(id){
     return (n.dead?"Door: ":out?"Exit: ":"Entrance: ")+(to?stageName(to):n.ent); }
   if(n.type=="substage_entrance") return (n.dead?(id.endsWith("sub_far")?"Far end: ":"Door: "):id.endsWith("sub_far")?"Exit: ":"Entrance: ")+stageName(n.stage)+" (inside)";
   if(n.type=="stage_start") return stageName(n.stage)+" start";
-  return n.name.replace(/^Stage Change /,"Loading zone ");
+  return n.name.replace(/^Stage Change Come\b/i,"Painting that COMES from elsewhere")
+    .replace(/^Stage Change Go\b/i,"Painting that GOES elsewhere").replace(/^Stage Change /,"Loading zone ");
 }
 const where=id=>{ const n=M.nodes[id]; return n?stageName(n.stage):""; };
 
@@ -974,7 +976,7 @@ const onScreen=p=>({boxes:p.boxes.map(b=>{ const [x,y]=scr([b.x,b.y]); return {.
 function drawMover(p,x,y,size,r){
   if(p.moon) return drawMoonIcon(p.moon,x,y,size);
   const img=infoIcon(p.node);
-  if(img) return drawIcon(img,x,y,size);
+  if(img){ drawIcon(img,x,y,size); if(moonTok(p.node)) moonTag(x,y,size); return; }
   const t=p.node.type; cx.fillStyle=t=="checkpoint"?"#e6c200":t=="stage_start"?"#ff4d5e":t.endsWith("entrance")?"#e0a94a":t=="state_event"?"#b494f0":"#d6d8de";
   cx.strokeStyle="#111"; cx.lineWidth=1.5; cx.beginPath();
   if(t.endsWith("entrance")) cx.rect(x-r*.85,y-r*.85,r*1.7,r*1.7); else cx.arc(x,y,r,0,7);
@@ -1131,7 +1133,7 @@ function menuIcon(id){
   const sub=DOOR_ICON[id.replace(/::home_(in|out)$/,"")]||SUB_ICON[to&&M.nodes[to]?M.nodes[to].stage:exitFrom[id]||(n.type=="substage_entrance"?n.stage:"")];
   const base=iconName(n), pic=(f,c="")=>`<img class="${c}" src="${BASE}icon/${f}.png" alt="">`;
   const shape=n.type=="checkpoint"?"cp":n.type=="stage_start"?"start":n.type.endsWith("entrance")?"door":n.type=="state_event"?"event":"place";
-  return `<span class="mi">${base?pic(base):`<span class="dot ${shape}"></span>`}${sub?pic("kingdomsubicons/"+sub,"over"):""}</span>`;
+  return `<span class="mi">${base?pic(base):`<span class="dot ${shape}"></span>`}${sub?pic("kingdomsubicons/"+sub,"over"):""}${base&&moonTok(n)?"<u>MOON<br>NODE</u>":""}</span>`;
 }
 /* second picture and subtitle for loading zones: a globe in the overworld, a plain door inside a subarea */
 function zoneSide(id){
@@ -1154,7 +1156,41 @@ function artSpot(m){
 }
 function artIcon(m){ const spot=artSpot(m); return spot?kingdomIcon(spot.k):null; }
 function menuMoon(m){ const art=artIcon(m); if(art) return `<span class="mi"><img src="${BASE}icon/${art}.png" alt=""></span>`; const c=moonSprite(m.kingdom); return `<span class="mi">${c?`<img src="${c.toDataURL()}" alt="">`:""}</span>`; }
-const iconName=n=>n===M.nodes[DEEP_START]?"AbilityJump":n.type=="checkpoint"?"infocheckpoint":n.type.endsWith("entrance")?"infosubarea"
+/* a plain spot with exactly one Moon wears the move or capture that most of its methods ask for. A tie goes to what the
+   Moon is about (notes, switches, talking...), then to a capture. Hidden abilities are skipped */
+const OBJECTIVE=["Notes","PSwitch","Scarecrow","CapFlower","NpcTalk","Pipe2D"];
+const moonToks=new Map();
+let moonToksFor="";
+function moonTok(n){
+  if(n.type!="custom_place"||namedIcon(n)) return "";
+  const gone=assumed(), key=[...gone].sort().join();
+  if(key!=moonToksFor){ moonToks.clear(); moonToksFor=key; }
+  let tok=moonToks.get(n.id); if(tok!==undefined) return tok;
+  tok="";
+  const ms=G.moonsAt[n.id]||[];
+  if(ms.length==1){
+    const into=M.edges.filter(e=>e.b==n.id||(e.two&&e.a==n.id)).flatMap(e=>e.o);
+    const count=new Map();
+    for(const way of into.length?into:[{t:[]}]) for(const own of ms[0].o.length?ms[0].o:[{t:[]}])
+      for(const t of new Set([...way.t,...own.t])){
+        const type=t=="AnyThrow"?"ability":(M.tokens[t]||{}).type;
+        if((type=="ability"||type=="capture")&&!gone.has(t)) count.set(t,(count.get(t)||0)+1);
+      }
+    const rank=t=>OBJECTIVE.includes(t)?2:(M.tokens[t]||{}).type=="capture"?1:0;
+    tok=[...count.keys()].sort((a,b)=>count.get(b)-count.get(a)||rank(b)-rank(a))[0]||"";
+  }
+  moonToks.set(n.id,tok); return tok;
+}
+const iconName=n=>namedIcon(n)||(moonTok(n)?iconFile(moonTok(n)):"");
+/* "MOON NODE" across the middle of the icon, one word per line, like the ANY on Any Cap Throw */
+function moonTag(x,y,size){
+  const f=size*.23;
+  cx.save(); cx.textAlign="center"; cx.textBaseline="middle"; cx.font=`${f}px "Fredoka One",sans-serif`; cx.lineJoin="round";
+  cx.lineWidth=Math.max(2,f*.4); cx.strokeStyle="#111"; cx.fillStyle="#e6c200";
+  [["MOON",-.52],["NODE",.52]].forEach(([word,at])=>{ cx.strokeText(word,x,y+f*at); cx.fillText(word,x,y+f*at); });
+  cx.restore();
+}
+const namedIcon=n=>n===M.nodes[DEEP_START]?"AbilityJump":n.type=="checkpoint"?"infocheckpoint":n.type.endsWith("entrance")?"infosubarea"
     :n.type=="stage_start"&&n.stage==OLV.MAIN[n.kingdom]?"AbilityJump"
     :/^Stage Change (Come|Go)\b/i.test(n.name)?"AbilityPaintings"
     :/^Moon Rock\b/i.test(n.name)?"badge-moon-rock"
@@ -1262,7 +1298,7 @@ function paint(){
     else if(n.type.endsWith("entrance")) cx.rect(x-r*.85,y-r*.85,r*1.7,r*1.7); else cx.arc(x,y,r,0,7);
     const base=infoIcon(n), size=Math.max(18.9,r*3.2);
     if(!base){ cx.fill(); cx.stroke(); } /* plain shape until the picture loads */
-    else{ if(lit){ cx.beginPath(); cx.arc(x,y,size*.6,0,7); cx.stroke(); } drawIcon(base,x,y,size); }
+    else{ if(lit){ cx.beginPath(); cx.arc(x,y,size*.6,0,7); cx.stroke(); } drawIcon(base,x,y,size); if(moonTok(n)) moonTag(x,y,size); }
     const ic=doorIcon(id); if(ic){ cx.save(); cx.shadowColor="rgba(0,0,0,.85)"; cx.shadowBlur=size*.14*d; cx.shadowOffsetY=size*.08*d; drawIcon(ic,x,y,size*.68); cx.restore(); }
     if(moons.length&&cam.z>.14&&!$("#allMoons").checked){ cx.fillStyle="#1b1c1f"; cx.strokeStyle="#e6c200"; cx.lineWidth=1.5; cx.beginPath(); cx.arc(x+r,y-r,Math.max(6,r*.65),0,7); cx.fill(); cx.stroke();
       cx.fillStyle="#e6c200"; cx.textAlign="center"; cx.font=`${Math.max(8,r*.8)}px "Fredoka One",sans-serif`; cx.fillText(moons.length,x+r,y-r+Math.max(3,r*.28)); }
